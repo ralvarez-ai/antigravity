@@ -1,0 +1,25 @@
+{
+  "guard-transcript-reads": {
+    "PreToolUse": [
+      {
+        "matcher": "read_file|run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "__CONFIG_DIR__/hooks/guard-transcript-reads.sh",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  },
+  "loop-concision": {
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "__CONFIG_DIR__/hooks/loop-concision.sh",
+        "timeout": 5
+      }
+    ]
+  }
+}

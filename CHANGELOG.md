@@ -1,0 +1,29 @@
+# Changelog
+
+All notable changes to this repository. Format based on
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning follows
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+### Added
+
+- `task install` for Google Antigravity: the `TOKEN_DISCIPLINE` block in
+  `~/.gemini/config/AGENTS.md`, `guard-transcript-reads.sh` (`PreToolUse`) and
+  `loop-concision.sh` (`PreInvocation`) merged into `~/.gemini/config/hooks.json`,
+  the `benchmark-runner` subagent in `~/.gemini/config/agents/benchmark-runner.md`,
+  the `benchmark-monitor` skill in `~/.gemini/config/skills/benchmark-monitor/`,
+  RTK `v1.1.0` (`rtk init -g --agent antigravity --hook-only --auto-patch`),
+  CodeGraph `1.6.3` registered in both `~/.gemini/config/mcp_config.json` and
+  `~/.gemini/antigravity/mcp_config.json`, and `context-mode` registered as a
+  stdio MCP server in `~/.gemini/config/mcp_config.json`.
+- `scripts/apply-block.py`, `scripts/apply-hooks.py`, and `scripts/apply-mcp.py`
+  for idempotent, backup-first configuration updates with `--check` and `--remove`.
+- `scripts/selftest.sh` (`task test`) smoke-testing hooks and config scripts in a
+  throwaway `ANTIGRAVITY_CONFIG_DIR`.
+- `scripts/rsk-rollout.py` (`task check:rsk` / `task rsk:repos`) to enable
+  `antigravity` in `.rsk/rsk.mod`, sync `.agents/skills/` (and `.agents/mcp_config.json`
+  where MCP is configured), and ignore `.agents/skills/` across all active
+  libraries and projects.
+- `docs/` tree following the `docs-architect` skill (`docs/README.md`,
+  `docs/backlog/project.md`, `docs/templates/backlog-item.md`).

@@ -1,0 +1,251 @@
+version: '3'
+
+# Applies the Antigravity guardrails and token tooling to ~/.gemini/config.
+# Every write to an existing config or instructions file is backed up first.
+#
+#   task check     report what is applied (read-only, exit 0)
+#   task verify    same check, exit 1 if anything is missing
+#   task install   instructions block + hooks + subagent + skill + token tools
+#   task rsk:repos add and sync antigravity rsk skills across active libraries and projects
+
+vars:
+  AGY_DIR:
+    sh: echo "${ANTIGRAVITY_CONFIG_DIR:-$HOME/.gemini/config}"
+  BLOCK: '{{.TASKFILE_DIR}}/scripts/apply-block.py'
+  HOOKS_APPLY: '{{.TASKFILE_DIR}}/scripts/apply-hooks.py'
+  MCP_APPLY: '{{.TASKFILE_DIR}}/scripts/apply-mcp.py'
+  RSK_ROLLOUT: '{{.TASKFILE_DIR}}/scripts/rsk-rollout.py'
+  PROJECTS_ROOT:
+    sh: echo "${PROJECTS_ROOT:-$HOME/Dev/active/projects}"
+  LIBRARIES_ROOT:
+    sh: echo "${LIBRARIES_ROOT:-$HOME/Dev/active/libraries}"
+  RTK_VERSION: v1.1.0
+  CODEGRAPH_VERSION: 1.6.3
+  AGENTS: benchmark-runner.md
+  HOOKS: guard-transcript-reads.sh loop-concision.sh
+
+tasks:
+  default:
+    desc: List the tasks
+    silent: true
+    cmds:
+      - task --list
+
+  install:
+    desc: Apply instructions block, hooks, subagent, skill, and token tools
+    cmds:
+      - task: install:instructions
+      - task: install:hooks
+      - task: install:agent
+      - task: install:skill
+      - task: install:tools
+      - task: check
+
+  install:instructions:
+    desc: Write the token-discipline block into the global AGENTS.md (backs up first)
+    cmds:
+      - python3 {{.BLOCK}} "{{.AGY_DIR}}/AGENTS.md" instructions/token-discipline.md TOKEN_DISCIPLINE
+
+  install:hooks:
+    desc: Install the guard hooks as executables and register them in hooks.json (backs up first)
+    cmds:
+      - |
+        set -eu
+        mkdir -p "{{.AGY_DIR}}/hooks"
+        for hook in hooks/*.sh; do
+          install -m 0755 "$hook" "{{.AGY_DIR}}/hooks/$(basename "$hook")"
+          echo "  ✓ $(basename "$hook")"
+        done
+      - python3 {{.HOOKS_APPLY}}
+
+  install:dry:
+    desc: Print the merged hooks.json without touching the live file
+    cmds:
+      - python3 {{.HOOKS_APPLY}} --dry-run
+
+  install:agent:
+    desc: Install the benchmark-runner custom subagent
+    cmds:
+      - |
+        set -eu
+        mkdir -p "{{.AGY_DIR}}/agents"
+        for agent in {{.AGENTS}}; do
+          install -m 0644 "agents/$agent" "{{.AGY_DIR}}/agents/$agent"
+          echo "  ✓ $agent"
+        done
+
+  install:skill:
+    desc: Install the benchmark-monitor skill
+    cmds:
+      - |
+        set -eu
+        mkdir -p "{{.AGY_DIR}}/skills"
+        rm -rf "{{.AGY_DIR}}/skills/benchmark-monitor"
+        cp -R skills/benchmark-monitor "{{.AGY_DIR}}/skills/benchmark-monitor"
+        echo "  ✓ benchmark-monitor"
+
+  install:tools:
+    desc: Install RTK, CodeGraph and context-mode and wire them into Antigravity
+    cmds:
+      - task: install:rtk
+      - task: install:codegraph
+      - task: install:context-mode
+
+  install:rtk:
+    desc: Install RTK (checksum-verified installer) and its Antigravity plugin
+    status:
+      - test "$(rtk --version 2>/dev/null)" = "rtk {{trimPrefix "v" .RTK_VERSION}}"
+      - test -f "{{.AGY_DIR}}/plugins/rtk/hooks.json"
+    cmds:
+      - |
+        set -eu
+        tmp=$(mktemp -d)
+        trap 'rm -rf "$tmp"' EXIT
+        curl -fsSL https://raw.githubusercontent.com/rtk-ai/rtk/refs/heads/master/install.sh -o "$tmp/install.sh"
+        RTK_VERSION={{.RTK_VERSION}} sh "$tmp/install.sh"
+        rtk gain >/dev/null || { echo "rtk gain failed: wrong rtk binary on PATH?" >&2; exit 1; }
+        rtk init -g --agent antigravity --hook-only --auto-patch
+
+  install:codegraph:
+    desc: Install CodeGraph and register its MCP server in Antigravity (index repos with codegraph init)
+    status:
+      - test "$(codegraph --version 2>/dev/null)" = "{{.CODEGRAPH_VERSION}}"
+      - python3 {{.MCP_APPLY}} "{{.AGY_DIR}}/mcp_config.json" codegraph --check -- codegraph serve --mcp
+    cmds:
+      - |
+        set -eu
+        if [ "$(codegraph --version 2>/dev/null)" != "{{.CODEGRAPH_VERSION}}" ]; then
+          npm i -g @colbymchenry/codegraph@{{.CODEGRAPH_VERSION}}
+        fi
+      - codegraph install -t antigravity -l global -y
+      - python3 {{.MCP_APPLY}} "{{.AGY_DIR}}/mcp_config.json" codegraph -- codegraph serve --mcp
+
+  install:context-mode:
+    desc: Install context-mode globally and register its MCP server in Antigravity
+    status:
+      - command -v context-mode >/dev/null 2>&1
+      - python3 {{.MCP_APPLY}} "{{.AGY_DIR}}/mcp_config.json" context-mode --check -- context-mode server
+    cmds:
+      - npm i -g context-mode
+      - python3 {{.MCP_APPLY}} "{{.AGY_DIR}}/mcp_config.json" context-mode -- context-mode server
+
+  check:
+    desc: Report the state of each piece (read-only)
+    silent: true
+    cmds:
+      - |
+        dir="{{.AGY_DIR}}"
+        gaps=0
+        note() { printf '  %-6s %s\n' "$1" "$2"; }
+
+        if python3 {{.BLOCK}} "$dir/AGENTS.md" instructions/token-discipline.md TOKEN_DISCIPLINE --check; then note ok "AGENTS.md block"; else note MISS "AGENTS.md block"; gaps=$((gaps+1)); fi
+        for hook in {{.HOOKS}}; do
+          if [ -x "$dir/hooks/$hook" ] && cmp -s "hooks/$hook" "$dir/hooks/$hook"; then note ok "hook $hook"; else note MISS "hook $hook"; gaps=$((gaps+1)); fi
+        done
+        if python3 {{.HOOKS_APPLY}} --check >/dev/null 2>&1; then note ok "hooks.json"; else note MISS "hooks.json"; gaps=$((gaps+1)); fi
+        for agent in {{.AGENTS}}; do
+          if cmp -s "agents/$agent" "$dir/agents/$agent" 2>/dev/null; then note ok "agent $agent"; else note MISS "agent $agent"; gaps=$((gaps+1)); fi
+        done
+        if cmp -s skills/benchmark-monitor/SKILL.md "$dir/skills/benchmark-monitor/SKILL.md" 2>/dev/null; then note ok "benchmark-monitor"; else note MISS "benchmark-monitor"; gaps=$((gaps+1)); fi
+        if rtk gain >/dev/null 2>&1 && [ -f "$dir/plugins/rtk/hooks.json" ]; then note ok "rtk {{.RTK_VERSION}}"; else note MISS "rtk"; gaps=$((gaps+1)); fi
+        if command -v codegraph >/dev/null && python3 {{.MCP_APPLY}} "$dir/mcp_config.json" codegraph --check -- codegraph serve --mcp; then note ok "codegraph"; else note MISS "codegraph"; gaps=$((gaps+1)); fi
+        if command -v context-mode >/dev/null && python3 {{.MCP_APPLY}} "$dir/mcp_config.json" context-mode --check -- context-mode server; then note ok "context-mode"; else note MISS "context-mode"; gaps=$((gaps+1)); fi
+
+        repos=$(task --silent check:repos)
+        echo "$repos"
+        echo "$repos" | grep -q MISS && gaps=$((gaps+1))
+
+        rsk=$(task --silent check:rsk)
+        echo "$rsk"
+        echo "$rsk" | grep -q MISS && gaps=$((gaps+1))
+
+        echo
+        if [ "$gaps" -eq 0 ]; then echo "everything applied"; else echo "$gaps pending — run: task install (repos: task index:repos, task rsk:repos)"; fi
+
+  check:repos:
+    desc: Report how many active repos under PROJECTS_ROOT have a CodeGraph index (read-only)
+    silent: true
+    cmds:
+      - |
+        root="{{.PROJECTS_ROOT}}"
+        total=0; indexed=0; missing=""
+        for r in "$root"/*/*; do
+          [ -d "$r/.git" ] || continue
+          total=$((total+1))
+          if [ -f "$r/.codegraph/codegraph.db" ]; then indexed=$((indexed+1)); else missing="$missing ${r#"$root"/}"; fi
+        done
+        state=ok; [ "$indexed" -eq "$total" ] || state=MISS
+        printf '  %-6s codegraph repos %s/%s indexed\n' "$state" "$indexed" "$total"
+        [ -z "$missing" ] || printf '         pending:%s\n' "$missing"
+
+  index:repos:
+    desc: Index every active repo under PROJECTS_ROOT with CodeGraph (skips indexed ones)
+    silent: true
+    cmds:
+      - |
+        set -u
+        root="{{.PROJECTS_ROOT}}"
+        [ -d "$root" ] || { echo "no such directory: $root" >&2; exit 1; }
+        for r in "$root"/*/*; do
+          [ -d "$r/.git" ] || continue
+          rel="${r#"$root"/}"
+          if [ -f "$r/.codegraph/codegraph.db" ]; then echo "  skip  $rel"; continue; fi
+          if (cd "$r" && codegraph init . -y >/dev/null 2>&1); then echo "  ok    $rel"; else echo "  FAIL  $rel"; fi
+          grep -qxF '.codegraph/' "$r/.gitignore" 2>/dev/null || printf '\n# CodeGraph index (local; rebuild with `codegraph init`)\n.codegraph/\n' >> "$r/.gitignore"
+        done
+
+  check:rsk:
+    desc: Report how many active libraries and projects have antigravity rsk skills synced (read-only)
+    silent: true
+    cmds:
+      - python3 {{.RSK_ROLLOUT}} --libraries-root "{{.LIBRARIES_ROOT}}" --projects-root "{{.PROJECTS_ROOT}}" --check
+
+  rsk:repos:
+    desc: Enable antigravity and sync rsk skills across all active libraries and projects
+    cmds:
+      - python3 {{.RSK_ROLLOUT}} --libraries-root "{{.LIBRARIES_ROOT}}" --projects-root "{{.PROJECTS_ROOT}}"
+
+  verify:
+    desc: Like check, but exits 1 when something is missing
+    silent: true
+    cmds:
+      - |
+        out=$(task --silent check)
+        echo "$out"
+        echo "$out" | grep -q "everything applied" || exit 1
+
+  uninstall:
+    desc: Remove the AGENTS.md block, hooks, subagent, and skill (token tools stay)
+    cmds:
+      - python3 {{.BLOCK}} "{{.AGY_DIR}}/AGENTS.md" instructions/token-discipline.md TOKEN_DISCIPLINE --remove
+      - python3 {{.HOOKS_APPLY}} --remove
+      - |
+        set -eu
+        for hook in {{.HOOKS}}; do rm -f "{{.AGY_DIR}}/hooks/$hook"; done
+        for agent in {{.AGENTS}}; do rm -f "{{.AGY_DIR}}/agents/$agent"; done
+        rm -rf "{{.AGY_DIR}}/skills/benchmark-monitor"
+
+  restore:
+    desc: Restore the most recent hooks.json backup
+    cmds:
+      - python3 {{.HOOKS_APPLY}} --restore
+
+  test:
+    desc: Run the hook and script smoke tests (throwaway config dir, no side effects)
+    cmds:
+      - ./scripts/selftest.sh
+
+  lint:
+    desc: Syntax-check the hooks, scripts and JSON
+    cmds:
+      - |
+        set -eu
+        for hook in hooks/*.sh scripts/selftest.sh; do bash -n "$hook"; done
+        python3 -m py_compile scripts/apply-block.py scripts/apply-hooks.py scripts/apply-mcp.py scripts/rsk-rollout.py
+        jq empty settings/antigravity-hooks.json
+        echo "ok"
+
+  docs:
+    desc: Lint the docs tree
+    cmds:
+      - python3 ~/.config/rsk/cache/registry/docs-architect/1.2.3/scripts/docs_lint.py docs

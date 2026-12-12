@@ -1,0 +1,16 @@
+{
+  "instructions": [
+    ".rsk/SKILLS.md"
+  ],
+  "mcp": {
+    "rsk": {
+      "command": [
+        "rsk",
+        "mcp",
+        "--read-only"
+      ],
+      "enabled": true,
+      "type": "local"
+    }
+  }
+}

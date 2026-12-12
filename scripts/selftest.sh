@@ -1,0 +1,92 @@
+#!/usr/bin/env bash
+# Smoke tests for Antigravity hooks and config scripts in a throwaway dir.
+#
+#   scripts/selftest.sh
+set -uo pipefail
+
+cd "$(dirname "$0")/.." || exit 1
+export ANTIGRAVITY_CONFIG_DIR=$(mktemp -d)
+trap 'rm -rf "$ANTIGRAVITY_CONFIG_DIR"' EXIT
+
+pass=0
+fail=0
+
+expect() {
+  local name=$1 want=$2 got=$3
+  if [[ $got == "$want" ]]; then
+    printf '  ok    %s\n' "$name"
+    pass=$((pass + 1))
+  else
+    printf '  FAIL  %s (expected %s, got %s)\n' "$name" "$want" "$got"
+    fail=$((fail + 1))
+  fi
+}
+
+decision() {
+  local out
+  out=$(cat)
+  if [[ -z $out ]]; then
+    echo allow
+    return
+  fi
+  jq -r '.decision // "allow"' <<<"$out" 2>/dev/null || echo allow
+}
+
+injects() {
+  local out
+  out=$(cat)
+  if [[ -z $out ]]; then
+    echo allow
+    return
+  fi
+  jq -r 'if (.injectSteps | length) > 0 then "context" else "allow" end' <<<"$out" 2>/dev/null || echo allow
+}
+
+# PreToolUse transcript read guard
+got=$(printf '{"toolCall":{"name":"read_file","args":{"Path":"/tmp/claude-1000/x/tasks/a1.output"}}}' | hooks/guard-transcript-reads.sh | decision)
+expect "read_file of a .output: denies" deny "$got"
+
+got=$(printf '{"toolCall":{"name":"read_file","args":{"Path":"/home/u/.gemini/antigravity-cli/conversations/abc/transcript.jsonl"}}}' | hooks/guard-transcript-reads.sh | decision)
+expect "read_file of Antigravity transcript: denies" deny "$got"
+
+got=$(printf '{"toolCall":{"name":"run_command","args":{"CommandLine":"cat /tmp/claude-1000/x/tasks/a1.output | tail -3"}}}' | hooks/guard-transcript-reads.sh | decision)
+expect "cat of a .output: denies" deny "$got"
+
+got=$(printf '{"toolCall":{"name":"run_command","args":{"CommandLine":"grep -c ERROR /tmp/claude-1000/x/tasks/a1.output | head -20"}}}' | hooks/guard-transcript-reads.sh | decision)
+expect "bounded grep of .output: allows" allow "$got"
+
+got=$(printf '{"toolCall":{"name":"read_file","args":{"Path":"src/main.py"}}}' | hooks/guard-transcript-reads.sh | decision)
+expect "read_file of a normal file: allows" allow "$got"
+
+# PreInvocation loop concision hook
+got=$(printf '{"invocationNum":0,"lastUserInput":"scheduled task: check benchmark progress"}' | hooks/loop-concision.sh | injects)
+expect "scheduled task at invocationNum 0: injects concision" context "$got"
+
+got=$(printf '{"invocationNum":1,"lastUserInput":"scheduled task: check benchmark progress"}' | hooks/loop-concision.sh | injects)
+expect "scheduled task at invocationNum 1: debounced" allow "$got"
+
+got=$(printf '{"invocationNum":0,"lastUserInput":"fix the parser bug"}' | hooks/loop-concision.sh | injects)
+expect "normal prompt: no injection" allow "$got"
+
+# Installer round-trips in throwaway ANTIGRAVITY_CONFIG_DIR
+printf '{"foreign-hook":{"Stop":[{"type":"command","command":"true"}]}}\n' >"$ANTIGRAVITY_CONFIG_DIR/hooks.json"
+python3 scripts/apply-hooks.py >/dev/null
+got=$(python3 scripts/apply-hooks.py --check >/dev/null && jq -r 'has("foreign-hook") and has("guard-transcript-reads") and has("loop-concision")' "$ANTIGRAVITY_CONFIG_DIR/hooks.json")
+expect "apply-hooks preserves foreign hooks and passes --check" true "$got"
+
+python3 scripts/apply-hooks.py --remove >/dev/null
+got=$(jq -r 'has("foreign-hook") and (has("guard-transcript-reads") | not)' "$ANTIGRAVITY_CONFIG_DIR/hooks.json")
+expect "apply-hooks --remove drops only repo hooks" true "$got"
+
+printf '<!-- CODEGRAPH_START -->\nkeep\n<!-- CODEGRAPH_END -->\n' >"$ANTIGRAVITY_CONFIG_DIR/AGENTS.md"
+python3 scripts/apply-block.py "$ANTIGRAVITY_CONFIG_DIR/AGENTS.md" instructions/token-discipline.md TOKEN_DISCIPLINE >/dev/null
+got=$(python3 scripts/apply-block.py "$ANTIGRAVITY_CONFIG_DIR/AGENTS.md" instructions/token-discipline.md TOKEN_DISCIPLINE --check && grep -q "CODEGRAPH_START" "$ANTIGRAVITY_CONFIG_DIR/AGENTS.md" && echo true || echo false)
+expect "apply-block preserves foreign block and passes --check" true "$got"
+
+: >"$ANTIGRAVITY_CONFIG_DIR/mcp_config.json"
+python3 scripts/apply-mcp.py "$ANTIGRAVITY_CONFIG_DIR/mcp_config.json" codegraph -- codegraph serve --mcp >/dev/null
+got=$(python3 scripts/apply-mcp.py "$ANTIGRAVITY_CONFIG_DIR/mcp_config.json" codegraph --check -- codegraph serve --mcp && echo true || echo false)
+expect "apply-mcp handles 0-byte file and passes --check" true "$got"
+
+printf '\n%d passed, %d failed\n' "$pass" "$fail"
+exit $(( fail > 0 ))

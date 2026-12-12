@@ -1,0 +1,24 @@
+# OS
+.DS_Store
+Thumbs.db
+
+# Editors
+.idea/
+.vscode/
+*.swp
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Task
+.task/
+
+# CodeGraph index (local; rebuild with `codegraph init`)
+.codegraph/
+
+# Skills installed by `rsk install` (symlinks into the rsk cache; rsk.lock pins them)
+.claude/skills/
+.opencode/skills/
+.agents/skills/
