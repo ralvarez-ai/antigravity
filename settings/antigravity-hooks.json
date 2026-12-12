@@ -13,6 +13,20 @@
       }
     ]
   },
+  "guard-noise-reads": {
+    "PreToolUse": [
+      {
+        "matcher": "read_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "__CONFIG_DIR__/hooks/guard-noise-reads.sh",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  },
   "loop-concision": {
     "PreInvocation": [
       {

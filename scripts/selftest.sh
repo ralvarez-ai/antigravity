@@ -58,6 +58,28 @@ expect "bounded grep of .output: allows" allow "$got"
 got=$(printf '{"toolCall":{"name":"read_file","args":{"Path":"src/main.py"}}}' | hooks/guard-transcript-reads.sh | decision)
 expect "read_file of a normal file: allows" allow "$got"
 
+# PreToolUse noise read guard (Python, Go, TypeScript)
+got=$(printf '{"toolCall":{"name":"read_file","args":{"Path":"web/node_modules/pkg/index.js"}}}' | hooks/guard-noise-reads.sh | decision)
+expect "read_file in node_modules: denies" deny "$got"
+
+got=$(printf '{"toolCall":{"name":"read_file","args":{"Path":"/repo/.venv/lib/python3.12/site-packages/a.py"}}}' | hooks/guard-noise-reads.sh | decision)
+expect "read_file in .venv: denies" deny "$got"
+
+got=$(printf '{"toolCall":{"name":"read_file","args":{"Path":"api/go.sum"}}}' | hooks/guard-noise-reads.sh | decision)
+expect "read_file of go.sum: denies" deny "$got"
+
+got=$(printf '{"toolCall":{"name":"read_file","args":{"Path":"package-lock.json"}}}' | hooks/guard-noise-reads.sh | decision)
+expect "read_file of package-lock.json: denies" deny "$got"
+
+got=$(printf '{"toolCall":{"name":"read_file","args":{"Path":"src/main.ts"}}}' | hooks/guard-noise-reads.sh | decision)
+expect "read_file of src/main.ts: allows" allow "$got"
+
+got=$(printf '{"toolCall":{"name":"read_file","args":{"Path":"api/go.mod"}}}' | hooks/guard-noise-reads.sh | decision)
+expect "read_file of go.mod: allows" allow "$got"
+
+got=$(printf '{"toolCall":{"name":"read_file","args":{"Path":"pyproject.toml"}}}' | hooks/guard-noise-reads.sh | decision)
+expect "read_file of pyproject.toml: allows" allow "$got"
+
 # PreInvocation loop concision hook
 got=$(printf '{"invocationNum":0,"lastUserInput":"scheduled task: check benchmark progress"}' | hooks/loop-concision.sh | injects)
 expect "scheduled task at invocationNum 0: injects concision" context "$got"
@@ -71,7 +93,7 @@ expect "normal prompt: no injection" allow "$got"
 # Installer round-trips in throwaway ANTIGRAVITY_CONFIG_DIR
 printf '{"foreign-hook":{"Stop":[{"type":"command","command":"true"}]}}\n' >"$ANTIGRAVITY_CONFIG_DIR/hooks.json"
 python3 scripts/apply-hooks.py >/dev/null
-got=$(python3 scripts/apply-hooks.py --check >/dev/null && jq -r 'has("foreign-hook") and has("guard-transcript-reads") and has("loop-concision")' "$ANTIGRAVITY_CONFIG_DIR/hooks.json")
+got=$(python3 scripts/apply-hooks.py --check >/dev/null && jq -r 'has("foreign-hook") and has("guard-transcript-reads") and has("guard-noise-reads") and has("loop-concision")' "$ANTIGRAVITY_CONFIG_DIR/hooks.json")
 expect "apply-hooks preserves foreign hooks and passes --check" true "$got"
 
 python3 scripts/apply-hooks.py --remove >/dev/null

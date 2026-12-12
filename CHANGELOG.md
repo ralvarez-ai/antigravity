@@ -17,6 +17,10 @@ All notable changes to this repository. Format based on
   CodeGraph `1.6.3` registered in both `~/.gemini/config/mcp_config.json` and
   `~/.gemini/antigravity/mcp_config.json`, and `context-mode` registered as a
   stdio MCP server in `~/.gemini/config/mcp_config.json`.
+- `hooks/guard-noise-reads.sh` (`PreToolUse` on `read_file`) to block full-file
+  reads of Python, Go, and TypeScript noise (dependencies, caches, build outputs,
+  and lockfiles); registered in `settings/antigravity-hooks.json`, installed by
+  `task install:hooks`, and covered in `scripts/selftest.sh`.
 - `scripts/apply-block.py`, `scripts/apply-hooks.py`, and `scripts/apply-mcp.py`
   for idempotent, backup-first configuration updates with `--check` and `--remove`.
 - `scripts/selftest.sh` (`task test`) smoke-testing hooks and config scripts in a

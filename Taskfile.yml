@@ -22,7 +22,7 @@ vars:
   RTK_VERSION: v1.1.0
   CODEGRAPH_VERSION: 1.6.3
   AGENTS: benchmark-runner.md
-  HOOKS: guard-transcript-reads.sh loop-concision.sh
+  HOOKS: guard-transcript-reads.sh guard-noise-reads.sh loop-concision.sh
 
 tasks:
   default:
