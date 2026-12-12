@@ -25,28 +25,38 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 SOURCE = REPO / "settings" / "antigravity-hooks.json"
+CONFIG_ENV_VAR = "ANTIGRAVITY_CONFIG_DIR"
+DEFAULT_CONFIG_SUBPATH = Path(".gemini") / "config"
+HOOKS_FILENAME = "hooks.json"
+CONFIG_DIR_PLACEHOLDER = "__CONFIG_DIR__"
+BACKUP_STAMP_FORMAT = "%Y%m%d-%H%M%S"
+BACKUP_GLOB = f"{HOOKS_FILENAME}.bak.*"
+JSON_INDENT = 2
+ENCODING = "utf-8"
+EXIT_OK = 0
+EXIT_ERROR = 1
 
 
 def config_dir() -> Path:
-    env = os.environ.get("ANTIGRAVITY_CONFIG_DIR", "").strip()
-    return Path(env).expanduser() if env else Path.home() / ".gemini" / "config"
+    env = os.environ.get(CONFIG_ENV_VAR, "").strip()
+    return Path(env).expanduser() if env else Path.home() / DEFAULT_CONFIG_SUBPATH
 
 
 def load_ours(cfg: Path) -> dict:
-    text = SOURCE.read_text(encoding="utf-8").replace("__CONFIG_DIR__", str(cfg))
+    text = SOURCE.read_text(encoding=ENCODING).replace(CONFIG_DIR_PLACEHOLDER, str(cfg))
     return json.loads(text)
 
 
 def load_live(path: Path) -> dict:
     if not path.exists():
         return {}
-    raw = path.read_text(encoding="utf-8").strip()
+    raw = path.read_text(encoding=ENCODING).strip()
     return json.loads(raw) if raw else {}
 
 
 def backup_file(path: Path) -> None:
     if path.exists():
-        stamp = time.strftime("%Y%m%d-%H%M%S")
+        stamp = time.strftime(BACKUP_STAMP_FORMAT)
         shutil.copy2(path, path.with_name(f"{path.name}.bak.{stamp}"))
 
 
@@ -60,16 +70,16 @@ def main() -> int:
     args = parser.parse_args()
 
     cfg = config_dir()
-    target = cfg / "hooks.json"
+    target = cfg / HOOKS_FILENAME
 
     if args.restore:
-        backups = sorted(cfg.glob("hooks.json.bak.*"))
+        backups = sorted(cfg.glob(BACKUP_GLOB))
         if not backups:
             print("no backup to restore", file=sys.stderr)
-            return 1
+            return EXIT_ERROR
         shutil.copy2(backups[-1], target)
         print(f"  ✓ restored {backups[-1]} -> {target}")
-        return 0
+        return EXIT_OK
 
     ours = load_ours(cfg)
     live = load_live(target)
@@ -78,9 +88,9 @@ def main() -> int:
         missing = [key for key, val in ours.items() if live.get(key) != val]
         if missing:
             print(f"{target}: missing or stale hooks: {', '.join(missing)}")
-            return 1
+            return EXIT_ERROR
         print(f"{target}: all repository hooks present")
-        return 0
+        return EXIT_OK
 
     updated = dict(live)
     if args.remove:
@@ -90,22 +100,22 @@ def main() -> int:
         for key, val in ours.items():
             updated[key] = val
 
-    rendered = json.dumps(updated, indent=2, ensure_ascii=False) + "\n"
+    rendered = json.dumps(updated, indent=JSON_INDENT, ensure_ascii=False) + "\n"
     if args.dry_run:
         print(rendered, end="")
-        return 0
+        return EXIT_OK
 
-    current_raw = target.read_text(encoding="utf-8") if target.exists() else ""
+    current_raw = target.read_text(encoding=ENCODING) if target.exists() else ""
     if current_raw == rendered:
         print(f"  = hooks unchanged in {target}")
-        return 0
+        return EXIT_OK
 
     backup_file(target)
     target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(rendered, encoding="utf-8")
+    target.write_text(rendered, encoding=ENCODING)
     action = "removed from" if args.remove else "written to"
     print(f"  ✓ hooks {action} {target}")
-    return 0
+    return EXIT_OK
 
 
 if __name__ == "__main__":

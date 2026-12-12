@@ -19,10 +19,20 @@ import time
 from pathlib import Path
 
 
+MCP_SERVERS_KEY = "mcpServers"
+COMMAND_KEY = "command"
+ARGS_KEY = "args"
+BACKUP_STAMP_FORMAT = "%Y%m%d-%H%M%S"
+JSON_INDENT = 2
+ENCODING = "utf-8"
+EXIT_OK = 0
+EXIT_DIFF = 1
+
+
 def load_json(path: Path) -> dict:
     if not path.exists():
         return {}
-    raw = path.read_text(encoding="utf-8").strip()
+    raw = path.read_text(encoding=ENCODING).strip()
     return json.loads(raw) if raw else {}
 
 
@@ -38,18 +48,22 @@ def main() -> int:
 
     target = Path(args.target).expanduser()
     data = load_json(target)
-    servers = data.get("mcpServers") if isinstance(data.get("mcpServers"), dict) else {}
+    servers = data.get(MCP_SERVERS_KEY) if isinstance(data.get(MCP_SERVERS_KEY), dict) else {}
 
     if not args.remove and not args.cmd:
         parser.error("COMMAND is required unless --remove is specified")
 
-    expected = {"command": args.cmd[0], "args": args.cmd[1:]} if args.cmd else None
+    expected = {COMMAND_KEY: args.cmd[0], ARGS_KEY: args.cmd[1:]} if args.cmd else None
 
     if args.check:
         current = servers.get(args.name)
-        if isinstance(current, dict) and current.get("command") == expected["command"] and current.get("args", []) == expected["args"]:
-            return 0
-        return 1
+        if (
+            isinstance(current, dict)
+            and current.get(COMMAND_KEY) == expected[COMMAND_KEY]
+            and current.get(ARGS_KEY, []) == expected[ARGS_KEY]
+        ):
+            return EXIT_OK
+        return EXIT_DIFF
 
     updated = dict(data)
     new_servers = dict(servers)
@@ -57,24 +71,24 @@ def main() -> int:
         new_servers.pop(args.name, None)
     else:
         entry = dict(new_servers.get(args.name, {})) if isinstance(new_servers.get(args.name), dict) else {}
-        entry["command"] = expected["command"]
-        entry["args"] = expected["args"]
+        entry[COMMAND_KEY] = expected[COMMAND_KEY]
+        entry[ARGS_KEY] = expected[ARGS_KEY]
         new_servers[args.name] = entry
-    updated["mcpServers"] = new_servers
+    updated[MCP_SERVERS_KEY] = new_servers
 
-    rendered = json.dumps(updated, indent=2, ensure_ascii=False) + "\n"
-    current_raw = target.read_text(encoding="utf-8") if target.exists() else ""
+    rendered = json.dumps(updated, indent=JSON_INDENT, ensure_ascii=False) + "\n"
+    current_raw = target.read_text(encoding=ENCODING) if target.exists() else ""
     if current_raw == rendered:
         print(f"  = {args.name} MCP unchanged in {target}")
-        return 0
+        return EXIT_OK
 
     if target.exists() and target.stat().st_size > 0:
-        stamp = time.strftime("%Y%m%d-%H%M%S")
+        stamp = time.strftime(BACKUP_STAMP_FORMAT)
         shutil.copy2(target, target.with_name(f"{target.name}.bak.{stamp}"))
     target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(rendered, encoding="utf-8")
+    target.write_text(rendered, encoding=ENCODING)
     print(f"  ✓ {args.name} MCP {'removed from' if args.remove else 'written to'} {target}")
-    return 0
+    return EXIT_OK
 
 
 if __name__ == "__main__":
