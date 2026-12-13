@@ -6,6 +6,17 @@ All notable changes to this repository. Format based on
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-13
+
+### Added
+
+- `settings/cache-watch.json` and `hooks/cache-watch.sh` (`PreInvocation`,
+  debounced on `invocationNum == 0`) with plan/model cache TTL constants (5m
+  for Gemini, 5m Pro / 1h Max for Claude, overridable via `ANTIGRAVITY_PLAN` or
+  `CACHE_TTL_SECONDS`) that block once per expired idle episode; installed by
+  `task install:cache-watch` and `task install:hooks`, tested in
+  `scripts/selftest.sh`.
+
 ## [0.1.0] - 2026-12-13
 
 ### Added
