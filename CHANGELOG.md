@@ -6,6 +6,8 @@ All notable changes to this repository. Format based on
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-13
+
 ### Added
 
 - Mid-session model-lock rule in `instructions/token-discipline.md`,
