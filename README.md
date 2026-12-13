@@ -44,6 +44,11 @@ task uninstall    # remove instructions block, hooks, agent, and skill
   - `guard-transcript-reads.sh` (`PreToolUse`, `read_file|run_command`): blocks
     reading or tailing `*.output` and raw JSONL conversation transcripts; bounded
     `grep` stays allowed.
+  - `guard-model-lock.sh` (`PreInvocation`): locks each `conversationId` to its
+    initial `modelName` (including thinking level) and terminates turns if the
+    model changes mid-session.
+  - `guard-swarm-model.sh` (`PreToolUse`, `swarm`): blocks `swarm`
+    `action="model"` mid-session model switches.
   - `loop-concision.sh` (`PreInvocation`, debounced on `invocationNum == 0`): keeps
     replies to `<=5` lines on scheduled/automated wakeups.
 - **Fleet `rsk` rollout**: `task rsk:repos` runs `scripts/rsk-rollout.py` across

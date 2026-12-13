@@ -8,6 +8,12 @@ All notable changes to this repository. Format based on
 
 ### Added
 
+- Mid-session model-lock rule in `instructions/token-discipline.md`,
+  `hooks/guard-model-lock.sh` (`PreInvocation` locking each `conversationId`
+  to its initial `modelName`), and `hooks/guard-swarm-model.sh` (`PreToolUse`
+  on `swarm` denying `action="model"`); registered in
+  `settings/antigravity-hooks.json`, installed by `task install:hooks`, and
+  covered in `scripts/selftest.sh`.
 - `task install` for Google Antigravity: the `TOKEN_DISCIPLINE` block in
   `~/.gemini/config/AGENTS.md`, `guard-transcript-reads.sh` (`PreToolUse`) and
   `loop-concision.sh` (`PreInvocation`) merged into `~/.gemini/config/hooks.json`,
