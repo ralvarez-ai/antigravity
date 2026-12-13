@@ -22,7 +22,7 @@ vars:
   RTK_VERSION: v1.1.0
   CODEGRAPH_VERSION: 1.6.3
   AGENTS: benchmark-runner.md
-  HOOKS: lib.sh guard-transcript-reads.sh guard-noise-reads.sh guard-model-lock.sh guard-swarm-model.sh cache-watch.sh loop-concision.sh
+  HOOKS: lib.sh guard-transcript-reads.sh guard-noise-reads.sh guard-model-lock.sh guard-swarm-model.sh cache-watch.sh context-meter.sh context-checkpoint.sh loop-concision.sh
 
 tasks:
   default:
@@ -36,6 +36,7 @@ tasks:
     cmds:
       - task: install:instructions
       - task: install:cache-watch
+      - task: install:context-checkpoint
       - task: install:hooks
       - task: install:agent
       - task: install:skill
@@ -57,6 +58,17 @@ tasks:
         mkdir -p "{{.AGY_DIR}}"
         install -m 0644 settings/cache-watch.json "{{.AGY_DIR}}/cache-watch.json"
         echo "  ✓ cache-watch.json"
+
+  install:context-checkpoint:
+    desc: Install context-checkpoint threshold config to context-checkpoint.json
+    status:
+      - cmp -s settings/context-checkpoint.json "{{.AGY_DIR}}/context-checkpoint.json"
+    cmds:
+      - |
+        set -eu
+        mkdir -p "{{.AGY_DIR}}"
+        install -m 0644 settings/context-checkpoint.json "{{.AGY_DIR}}/context-checkpoint.json"
+        echo "  ✓ context-checkpoint.json"
 
   install:hooks:
     desc: Install the guard hooks as executables and register them in hooks.json (backs up first)
@@ -152,6 +164,7 @@ tasks:
 
         if python3 {{.BLOCK}} "$dir/AGENTS.md" instructions/token-discipline.md TOKEN_DISCIPLINE --check; then note ok "AGENTS.md block"; else note MISS "AGENTS.md block"; gaps=$((gaps+1)); fi
         if cmp -s settings/cache-watch.json "$dir/cache-watch.json" 2>/dev/null; then note ok "cache-watch.json"; else note MISS "cache-watch.json"; gaps=$((gaps+1)); fi
+        if cmp -s settings/context-checkpoint.json "$dir/context-checkpoint.json" 2>/dev/null; then note ok "context-checkpoint.json"; else note MISS "context-checkpoint.json"; gaps=$((gaps+1)); fi
         for hook in {{.HOOKS}}; do
           if [ -x "$dir/hooks/$hook" ] && cmp -s "hooks/$hook" "$dir/hooks/$hook"; then note ok "hook $hook"; else note MISS "hook $hook"; gaps=$((gaps+1)); fi
         done
@@ -236,7 +249,7 @@ tasks:
         set -eu
         for hook in {{.HOOKS}}; do rm -f "{{.AGY_DIR}}/hooks/$hook"; done
         for agent in {{.AGENTS}}; do rm -f "{{.AGY_DIR}}/agents/$agent"; done
-        rm -f "{{.AGY_DIR}}/cache-watch.json"
+        rm -f "{{.AGY_DIR}}/cache-watch.json" "{{.AGY_DIR}}/context-checkpoint.json"
         rm -rf "{{.AGY_DIR}}/skills/benchmark-monitor"
 
   restore:
@@ -256,7 +269,7 @@ tasks:
         set -eu
         for hook in hooks/*.sh scripts/selftest.sh; do bash -n "$hook"; done
         python3 -m py_compile scripts/apply-block.py scripts/apply-hooks.py scripts/apply-mcp.py scripts/rsk-rollout.py
-        jq empty settings/antigravity-hooks.json settings/cache-watch.json
+        jq empty settings/antigravity-hooks.json settings/cache-watch.json settings/context-checkpoint.json
         echo "ok"
 
   docs:

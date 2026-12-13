@@ -155,6 +155,31 @@ got=$(printf '{"invocationNum":0,"conversationId":"cw-5","modelName":"Custom Lon
 expect "cache watch custom model ttl_seconds=1800 at 600s: allows" allow "$got"
 cp settings/cache-watch.json "$ANTIGRAVITY_CONFIG_DIR/cache-watch.json"
 
+# PostInvocation context meter and PreToolUse context checkpoint
+cp settings/context-checkpoint.json "$ANTIGRAVITY_CONFIG_DIR/context-checkpoint.json"
+tx=$(mktemp)
+printf '{"type":"PLANNER_RESPONSE","input_tokens":3000,"cache_read_tokens":160000,"output_tokens":450}\n' >"$tx"
+printf '{"conversationId":"cm-1","transcriptPath":"%s"}' "$tx" | hooks/context-meter.sh
+read -r got_ctx got_delta got_out _got_stamp <"$ANTIGRAVITY_CONFIG_DIR/state/context-meter/context-cm-1"
+expect "context meter records total context" 163000 "$got_ctx"
+expect "context meter records initial delta" 163000 "$got_delta"
+expect "context meter records output tokens" 450 "$got_out"
+
+got=$(printf '{"conversationId":"cm-1","toolCall":{"name":"run_command"}}' | hooks/context-checkpoint.sh | decision)
+expect "context checkpoint at 163k (>150k): asks" ask "$got"
+
+got=$(printf '{"conversationId":"cm-1","toolCall":{"name":"run_command"}}' | hooks/context-checkpoint.sh | decision)
+expect "context checkpoint at 163k again: no second prompt" allow "$got"
+
+printf '{"type":"PLANNER_RESPONSE","input_tokens":2500,"cache_read_tokens":210000,"output_tokens":300}\n' >>"$tx"
+printf '{"conversationId":"cm-1","transcriptPath":"%s"}' "$tx" | hooks/context-meter.sh
+read -r got_ctx got_delta _o _s <"$ANTIGRAVITY_CONFIG_DIR/state/context-meter/context-cm-1"
+expect "context meter records growth delta" 49500 "$got_delta"
+
+got=$(printf '{"conversationId":"cm-1","toolCall":{"name":"read_file"}}' | hooks/context-checkpoint.sh | decision)
+expect "context checkpoint at 212.5k (>200k): asks again" ask "$got"
+rm -f "$tx"
+
 # PreInvocation loop concision hook
 got=$(printf '{"invocationNum":0,"lastUserInput":"scheduled task: check benchmark progress"}' | hooks/loop-concision.sh | injects)
 expect "scheduled task at invocationNum 0: injects concision" context "$got"
@@ -168,7 +193,7 @@ expect "normal prompt: no injection" allow "$got"
 # Installer round-trips in throwaway ANTIGRAVITY_CONFIG_DIR
 printf '{"foreign-hook":{"Stop":[{"type":"command","command":"true"}]}}\n' >"$ANTIGRAVITY_CONFIG_DIR/hooks.json"
 python3 scripts/apply-hooks.py >/dev/null
-got=$(python3 scripts/apply-hooks.py --check >/dev/null && jq -r 'has("foreign-hook") and has("guard-transcript-reads") and has("guard-noise-reads") and has("guard-model-lock") and has("guard-swarm-model") and has("cache-watch") and has("loop-concision")' "$ANTIGRAVITY_CONFIG_DIR/hooks.json")
+got=$(python3 scripts/apply-hooks.py --check >/dev/null && jq -r 'has("foreign-hook") and has("guard-transcript-reads") and has("guard-noise-reads") and has("guard-model-lock") and has("guard-swarm-model") and has("cache-watch") and has("context-checkpoint") and has("context-meter") and has("loop-concision")' "$ANTIGRAVITY_CONFIG_DIR/hooks.json")
 expect "apply-hooks preserves foreign hooks and passes --check" true "$got"
 
 python3 scripts/apply-hooks.py --remove >/dev/null

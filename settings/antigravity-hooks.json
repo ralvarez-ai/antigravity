@@ -41,6 +41,29 @@
       }
     ]
   },
+  "context-checkpoint": {
+    "PreToolUse": [
+      {
+        "matcher": "run_command|read_file|write_file|edit_file|invoke_subagent",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "__CONFIG_DIR__/hooks/context-checkpoint.sh",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  },
+  "context-meter": {
+    "PostInvocation": [
+      {
+        "type": "command",
+        "command": "__CONFIG_DIR__/hooks/context-meter.sh",
+        "timeout": 10
+      }
+    ]
+  },
   "guard-model-lock": {
     "PreInvocation": [
       {

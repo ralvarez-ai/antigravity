@@ -4,6 +4,7 @@
 readonly AGY_DEFAULT_CONFIG_SUBPATH=".gemini/config"
 readonly AGY_TERMINATION_TERMINATE="terminate"
 readonly AGY_DECISION_DENY="deny"
+readonly AGY_DECISION_ASK="ask"
 
 agy_config_dir() {
   printf '%s\n' "${ANTIGRAVITY_CONFIG_DIR:-$HOME/$AGY_DEFAULT_CONFIG_SUBPATH}"
@@ -31,6 +32,14 @@ agy_terminate_with_error() {
 agy_deny_tool() {
   local reason=$1
   jq -n --arg decision "$AGY_DECISION_DENY" --arg reason "$reason" '{
+    decision: $decision,
+    reason: $reason
+  }'
+}
+
+agy_ask_tool() {
+  local reason=$1
+  jq -n --arg decision "$AGY_DECISION_ASK" --arg reason "$reason" '{
     decision: $decision,
     reason: $reason
   }'
