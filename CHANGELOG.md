@@ -6,6 +6,14 @@ All notable changes to this repository. Format based on
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-13
+
+### Changed
+
+- Extracted shared hook constants and JSON/path helpers into `hooks/lib.sh` and
+  made `settings/cache-watch.json` fully data-driven (`uses_plan` / `ttl_seconds`
+  per model and plan).
+
 ## [0.2.0] - 2026-12-13
 
 ### Added
