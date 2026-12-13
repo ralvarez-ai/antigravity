@@ -6,6 +6,18 @@ All notable changes to this repository. Format based on
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-13
+
+### Added
+
+- `settings/context-checkpoint.json`, `hooks/context-meter.sh` (`PostInvocation`),
+  and `hooks/context-checkpoint.sh` (`PreToolUse` returning `decision: "ask"`
+  once per `150k`, `200k`, `400k`, `600k` threshold); registered in
+  `settings/antigravity-hooks.json`, installed by `task install:context-checkpoint`
+  and `task install:hooks`, and covered in `scripts/selftest.sh`.
+- `docs/backlog/` items tracking completed model-lock, cache-watch, and
+  context-checkpoint guardrails plus the post-2027-01-12 Gemini 4 TTL check.
+
 ## [0.2.1] - 2026-12-13
 
 ### Changed

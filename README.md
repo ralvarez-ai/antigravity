@@ -12,6 +12,7 @@ idempotently by `task install`. Sibling counterparts are `claude` and
 | Instructions block | `instructions/token-discipline.md` | `~/.gemini/config/AGENTS.md` (marked block `TOKEN_DISCIPLINE`) |
 | Hooks | `hooks/*.sh`, `settings/antigravity-hooks.json` | `~/.gemini/config/hooks/` + `~/.gemini/config/hooks.json` (merge by hook key) |
 | Cache watch config | `settings/cache-watch.json` | `~/.gemini/config/cache-watch.json` |
+| Context checkpoint config | `settings/context-checkpoint.json` | `~/.gemini/config/context-checkpoint.json` |
 | Subagent | `agents/benchmark-runner.md` | `~/.gemini/config/agents/benchmark-runner.md` |
 | Skill | `skills/benchmark-monitor/` | `~/.gemini/config/skills/benchmark-monitor/` |
 | RTK | `task install:rtk` | `~/.local/bin/rtk` + `~/.gemini/config/plugins/rtk/` |
@@ -54,6 +55,11 @@ task uninstall    # remove instructions block, hooks, agent, and skill
     cache expiry per plan/model TTL from `settings/cache-watch.json` (5m for
     Gemini, 5m Pro / 1h Max for Claude) and blocks once per idle episode so
     you can `/clear` or resend deliberately.
+  - `context-meter.sh` (`PostInvocation`): records token usage (`input_tokens +
+    cache_read_tokens`, delta, output) from `transcriptPath`.
+  - `context-checkpoint.sh` (`PreToolUse`, `run_command|read_file|write_file|edit_file|invoke_subagent`):
+    asks for confirmation once per threshold (`150k`, `200k`, `400k`, `600k` in
+    `settings/context-checkpoint.json`) so you can `/compact` or `/clear` cleanly.
   - `loop-concision.sh` (`PreInvocation`, debounced on `invocationNum == 0`): keeps
     replies to `<=5` lines on scheduled/automated wakeups.
 - **Fleet `rsk` rollout**: `task rsk:repos` runs `scripts/rsk-rollout.py` across
