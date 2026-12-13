@@ -147,6 +147,14 @@ echo "$((now - 360))" >"$ANTIGRAVITY_CONFIG_DIR/state/cache-watch/cw-4"
 got=$(printf '{"invocationNum":1,"conversationId":"cw-4","modelName":"Gemini 4 Hydrogen (High)"}' | hooks/cache-watch.sh | termination)
 expect "cache watch invocationNum 1: debounced" allow "$got"
 
+cat >"$ANTIGRAVITY_CONFIG_DIR/cache-watch.json" <<'EOF'
+{"default_plan":"max","default_ttl_seconds":300,"plans":{"pro":{"ttl_seconds":300},"max":{"ttl_seconds":3600}},"models":{"custom-long":{"ttl_seconds":1800}}}
+EOF
+echo "$((now - 600))" >"$ANTIGRAVITY_CONFIG_DIR/state/cache-watch/cw-5"
+got=$(printf '{"invocationNum":0,"conversationId":"cw-5","modelName":"Custom Long Model"}' | hooks/cache-watch.sh | termination)
+expect "cache watch custom model ttl_seconds=1800 at 600s: allows" allow "$got"
+cp settings/cache-watch.json "$ANTIGRAVITY_CONFIG_DIR/cache-watch.json"
+
 # PreInvocation loop concision hook
 got=$(printf '{"invocationNum":0,"lastUserInput":"scheduled task: check benchmark progress"}' | hooks/loop-concision.sh | injects)
 expect "scheduled task at invocationNum 0: injects concision" context "$got"

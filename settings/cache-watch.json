@@ -3,19 +3,30 @@
   "default_ttl_seconds": 300,
   "plans": {
     "pro": {
-      "claude_ttl_seconds": 300
+      "ttl_seconds": 300
     },
     "api": {
-      "claude_ttl_seconds": 300
+      "ttl_seconds": 300
     },
     "max": {
-      "claude_ttl_seconds": 3600
+      "ttl_seconds": 3600
     }
   },
   "models": {
-    "gemini-4": 300,
-    "gemini-3": 300,
-    "gemini-2.5": 300,
-    "gemini": 300
+    "claude": {
+      "uses_plan": true
+    },
+    "gemini-4": {
+      "ttl_seconds": 300
+    },
+    "gemini-3": {
+      "ttl_seconds": 300
+    },
+    "gemini-2.5": {
+      "ttl_seconds": 300
+    },
+    "gemini": {
+      "ttl_seconds": 300
+    }
   }
 }
