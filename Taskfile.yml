@@ -22,7 +22,7 @@ vars:
   RTK_VERSION: v1.1.0
   CODEGRAPH_VERSION: 1.6.3
   AGENTS: benchmark-runner.md
-  HOOKS: guard-transcript-reads.sh guard-noise-reads.sh guard-model-lock.sh guard-swarm-model.sh loop-concision.sh
+  HOOKS: guard-transcript-reads.sh guard-noise-reads.sh guard-model-lock.sh guard-swarm-model.sh cache-watch.sh loop-concision.sh
 
 tasks:
   default:
@@ -35,6 +35,7 @@ tasks:
     desc: Apply instructions block, hooks, subagent, skill, and token tools
     cmds:
       - task: install:instructions
+      - task: install:cache-watch
       - task: install:hooks
       - task: install:agent
       - task: install:skill
@@ -45,6 +46,17 @@ tasks:
     desc: Write the token-discipline block into the global AGENTS.md (backs up first)
     cmds:
       - python3 {{.BLOCK}} "{{.AGY_DIR}}/AGENTS.md" instructions/token-discipline.md TOKEN_DISCIPLINE
+
+  install:cache-watch:
+    desc: Install plan/model cache TTL config to cache-watch.json
+    status:
+      - cmp -s settings/cache-watch.json "{{.AGY_DIR}}/cache-watch.json"
+    cmds:
+      - |
+        set -eu
+        mkdir -p "{{.AGY_DIR}}"
+        install -m 0644 settings/cache-watch.json "{{.AGY_DIR}}/cache-watch.json"
+        echo "  ✓ cache-watch.json"
 
   install:hooks:
     desc: Install the guard hooks as executables and register them in hooks.json (backs up first)
@@ -139,6 +151,7 @@ tasks:
         note() { printf '  %-6s %s\n' "$1" "$2"; }
 
         if python3 {{.BLOCK}} "$dir/AGENTS.md" instructions/token-discipline.md TOKEN_DISCIPLINE --check; then note ok "AGENTS.md block"; else note MISS "AGENTS.md block"; gaps=$((gaps+1)); fi
+        if cmp -s settings/cache-watch.json "$dir/cache-watch.json" 2>/dev/null; then note ok "cache-watch.json"; else note MISS "cache-watch.json"; gaps=$((gaps+1)); fi
         for hook in {{.HOOKS}}; do
           if [ -x "$dir/hooks/$hook" ] && cmp -s "hooks/$hook" "$dir/hooks/$hook"; then note ok "hook $hook"; else note MISS "hook $hook"; gaps=$((gaps+1)); fi
         done
@@ -223,6 +236,7 @@ tasks:
         set -eu
         for hook in {{.HOOKS}}; do rm -f "{{.AGY_DIR}}/hooks/$hook"; done
         for agent in {{.AGENTS}}; do rm -f "{{.AGY_DIR}}/agents/$agent"; done
+        rm -f "{{.AGY_DIR}}/cache-watch.json"
         rm -rf "{{.AGY_DIR}}/skills/benchmark-monitor"
 
   restore:
@@ -242,7 +256,7 @@ tasks:
         set -eu
         for hook in hooks/*.sh scripts/selftest.sh; do bash -n "$hook"; done
         python3 -m py_compile scripts/apply-block.py scripts/apply-hooks.py scripts/apply-mcp.py scripts/rsk-rollout.py
-        jq empty settings/antigravity-hooks.json
+        jq empty settings/antigravity-hooks.json settings/cache-watch.json
         echo "ok"
 
   docs:

@@ -50,6 +50,15 @@
       }
     ]
   },
+  "cache-watch": {
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "__CONFIG_DIR__/hooks/cache-watch.sh",
+        "timeout": 5
+      }
+    ]
+  },
   "loop-concision": {
     "PreInvocation": [
       {

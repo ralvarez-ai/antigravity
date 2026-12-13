@@ -116,6 +116,37 @@ expect "model lock reverted to original model: allows" allow "$got"
 got=$(printf '{"conversationId":"conv-2","modelName":"Gemini 4 Flash (Low)"}' | hooks/guard-model-lock.sh | termination)
 expect "model lock separate conversationId: allows" allow "$got"
 
+# PreInvocation cache watch hook
+cp settings/cache-watch.json "$ANTIGRAVITY_CONFIG_DIR/cache-watch.json"
+mkdir -p "$ANTIGRAVITY_CONFIG_DIR/state/cache-watch"
+now=$(date +%s)
+
+got=$(printf '{"invocationNum":0,"conversationId":"cw-1","modelName":"Gemini 4 Hydrogen (High)"}' | hooks/cache-watch.sh | termination)
+expect "cache watch initial turn: allows and records" allow "$got"
+
+echo "$((now - 120))" >"$ANTIGRAVITY_CONFIG_DIR/state/cache-watch/cw-1"
+got=$(printf '{"invocationNum":0,"conversationId":"cw-1","modelName":"Gemini 4 Hydrogen (High)"}' | hooks/cache-watch.sh | termination)
+expect "cache watch Gemini 4 at 120s (<5m): allows" allow "$got"
+
+echo "$((now - 360))" >"$ANTIGRAVITY_CONFIG_DIR/state/cache-watch/cw-1"
+got=$(printf '{"invocationNum":0,"conversationId":"cw-1","modelName":"Gemini 4 Hydrogen (High)"}' | hooks/cache-watch.sh | termination)
+expect "cache watch Gemini 4 at 360s (>5m): terminates once" terminate "$got"
+
+got=$(printf '{"invocationNum":0,"conversationId":"cw-1","modelName":"Gemini 4 Hydrogen (High)"}' | hooks/cache-watch.sh | termination)
+expect "cache watch same episode resend: allows" allow "$got"
+
+echo "$((now - 360))" >"$ANTIGRAVITY_CONFIG_DIR/state/cache-watch/cw-2"
+got=$(printf '{"invocationNum":0,"conversationId":"cw-2","modelName":"Claude Sonnet 4.6"}' | ANTIGRAVITY_PLAN=max hooks/cache-watch.sh | termination)
+expect "cache watch Claude on Max at 360s (<1h): allows" allow "$got"
+
+echo "$((now - 360))" >"$ANTIGRAVITY_CONFIG_DIR/state/cache-watch/cw-3"
+got=$(printf '{"invocationNum":0,"conversationId":"cw-3","modelName":"Claude Sonnet 4.6"}' | ANTIGRAVITY_PLAN=pro hooks/cache-watch.sh | termination)
+expect "cache watch Claude on Pro at 360s (>5m): terminates once" terminate "$got"
+
+echo "$((now - 360))" >"$ANTIGRAVITY_CONFIG_DIR/state/cache-watch/cw-4"
+got=$(printf '{"invocationNum":1,"conversationId":"cw-4","modelName":"Gemini 4 Hydrogen (High)"}' | hooks/cache-watch.sh | termination)
+expect "cache watch invocationNum 1: debounced" allow "$got"
+
 # PreInvocation loop concision hook
 got=$(printf '{"invocationNum":0,"lastUserInput":"scheduled task: check benchmark progress"}' | hooks/loop-concision.sh | injects)
 expect "scheduled task at invocationNum 0: injects concision" context "$got"
@@ -129,7 +160,7 @@ expect "normal prompt: no injection" allow "$got"
 # Installer round-trips in throwaway ANTIGRAVITY_CONFIG_DIR
 printf '{"foreign-hook":{"Stop":[{"type":"command","command":"true"}]}}\n' >"$ANTIGRAVITY_CONFIG_DIR/hooks.json"
 python3 scripts/apply-hooks.py >/dev/null
-got=$(python3 scripts/apply-hooks.py --check >/dev/null && jq -r 'has("foreign-hook") and has("guard-transcript-reads") and has("guard-noise-reads") and has("guard-model-lock") and has("guard-swarm-model") and has("loop-concision")' "$ANTIGRAVITY_CONFIG_DIR/hooks.json")
+got=$(python3 scripts/apply-hooks.py --check >/dev/null && jq -r 'has("foreign-hook") and has("guard-transcript-reads") and has("guard-noise-reads") and has("guard-model-lock") and has("guard-swarm-model") and has("cache-watch") and has("loop-concision")' "$ANTIGRAVITY_CONFIG_DIR/hooks.json")
 expect "apply-hooks preserves foreign hooks and passes --check" true "$got"
 
 python3 scripts/apply-hooks.py --remove >/dev/null
