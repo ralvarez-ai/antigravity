@@ -27,6 +27,29 @@
       }
     ]
   },
+  "guard-swarm-model": {
+    "PreToolUse": [
+      {
+        "matcher": "swarm",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "__CONFIG_DIR__/hooks/guard-swarm-model.sh",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  },
+  "guard-model-lock": {
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "__CONFIG_DIR__/hooks/guard-model-lock.sh",
+        "timeout": 5
+      }
+    ]
+  },
   "loop-concision": {
     "PreInvocation": [
       {

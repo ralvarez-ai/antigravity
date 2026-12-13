@@ -42,6 +42,16 @@ injects() {
   jq -r 'if (.injectSteps | length) > 0 then "context" else "allow" end' <<<"$out" 2>/dev/null || echo allow
 }
 
+termination() {
+  local out
+  out=$(cat)
+  if [[ -z $out ]]; then
+    echo allow
+    return
+  fi
+  jq -r '.terminationBehavior // "allow"' <<<"$out" 2>/dev/null || echo allow
+}
+
 # PreToolUse transcript read guard
 got=$(printf '{"toolCall":{"name":"read_file","args":{"Path":"/tmp/claude-1000/x/tasks/a1.output"}}}' | hooks/guard-transcript-reads.sh | decision)
 expect "read_file of a .output: denies" deny "$got"
@@ -80,6 +90,32 @@ expect "read_file of go.mod: allows" allow "$got"
 got=$(printf '{"toolCall":{"name":"read_file","args":{"Path":"pyproject.toml"}}}' | hooks/guard-noise-reads.sh | decision)
 expect "read_file of pyproject.toml: allows" allow "$got"
 
+# PreToolUse swarm model switch guard
+got=$(printf '{"toolCall":{"name":"swarm","args":{"action":"model","name":"worker-1","model":"flash"}}}' | hooks/guard-swarm-model.sh | decision)
+expect "swarm action=model: denies" deny "$got"
+
+got=$(printf '{"toolCall":{"name":"swarm","args":{"action":"status"}}}' | hooks/guard-swarm-model.sh | decision)
+expect "swarm action=status: allows" allow "$got"
+
+# PreInvocation model lock hook
+got=$(printf '{"conversationId":"conv-1","modelName":"Gemini 4 Hydrogen (High)"}' | hooks/guard-model-lock.sh | termination)
+expect "model lock initial turn: allows and records" allow "$got"
+
+got=$(printf '{"conversationId":"conv-1","modelName":"Gemini 4 Hydrogen (High)"}' | hooks/guard-model-lock.sh | termination)
+expect "model lock same model: allows" allow "$got"
+
+got=$(printf '{"conversationId":"conv-1","modelName":"Gemini 4 Hydrogen (Medium)"}' | hooks/guard-model-lock.sh | termination)
+expect "model lock changed thinking effort: terminates" terminate "$got"
+
+got=$(printf '{"conversationId":"conv-1","modelName":"Gemini 4 Flash (High)"}' | hooks/guard-model-lock.sh | termination)
+expect "model lock changed model: terminates" terminate "$got"
+
+got=$(printf '{"conversationId":"conv-1","modelName":"Gemini 4 Hydrogen (High)"}' | hooks/guard-model-lock.sh | termination)
+expect "model lock reverted to original model: allows" allow "$got"
+
+got=$(printf '{"conversationId":"conv-2","modelName":"Gemini 4 Flash (Low)"}' | hooks/guard-model-lock.sh | termination)
+expect "model lock separate conversationId: allows" allow "$got"
+
 # PreInvocation loop concision hook
 got=$(printf '{"invocationNum":0,"lastUserInput":"scheduled task: check benchmark progress"}' | hooks/loop-concision.sh | injects)
 expect "scheduled task at invocationNum 0: injects concision" context "$got"
@@ -93,7 +129,7 @@ expect "normal prompt: no injection" allow "$got"
 # Installer round-trips in throwaway ANTIGRAVITY_CONFIG_DIR
 printf '{"foreign-hook":{"Stop":[{"type":"command","command":"true"}]}}\n' >"$ANTIGRAVITY_CONFIG_DIR/hooks.json"
 python3 scripts/apply-hooks.py >/dev/null
-got=$(python3 scripts/apply-hooks.py --check >/dev/null && jq -r 'has("foreign-hook") and has("guard-transcript-reads") and has("guard-noise-reads") and has("loop-concision")' "$ANTIGRAVITY_CONFIG_DIR/hooks.json")
+got=$(python3 scripts/apply-hooks.py --check >/dev/null && jq -r 'has("foreign-hook") and has("guard-transcript-reads") and has("guard-noise-reads") and has("guard-model-lock") and has("guard-swarm-model") and has("loop-concision")' "$ANTIGRAVITY_CONFIG_DIR/hooks.json")
 expect "apply-hooks preserves foreign hooks and passes --check" true "$got"
 
 python3 scripts/apply-hooks.py --remove >/dev/null
