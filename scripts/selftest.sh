@@ -218,5 +218,21 @@ python3 scripts/apply-mcp.py "$ANTIGRAVITY_CONFIG_DIR/mcp_config.json" codegraph
 got=$(python3 scripts/apply-mcp.py "$ANTIGRAVITY_CONFIG_DIR/mcp_config.json" codegraph --check -- codegraph serve --mcp && echo true || echo false)
 expect "apply-mcp handles 0-byte file and passes --check" true "$got"
 
+python3 scripts/apply-mcp.py "$ANTIGRAVITY_CONFIG_DIR/mcp_config.json" google-colab --url https://colaboratory.googleapis.com/mcp --auth-provider google_credentials --timeout 600 >/dev/null
+got=$(
+  python3 scripts/apply-mcp.py "$ANTIGRAVITY_CONFIG_DIR/mcp_config.json" google-colab --check --url https://colaboratory.googleapis.com/mcp --auth-provider google_credentials --timeout 600 &&
+  python3 scripts/apply-mcp.py "$ANTIGRAVITY_CONFIG_DIR/mcp_config.json" codegraph --check -- codegraph serve --mcp &&
+  echo true || echo false
+)
+expect "apply-mcp registers remote HTTP MCP while preserving stdio entries" true "$got"
+
+python3 scripts/apply-mcp.py "$ANTIGRAVITY_CONFIG_DIR/mcp_config.json" google-colab --remove >/dev/null
+got=$(
+  ! python3 scripts/apply-mcp.py "$ANTIGRAVITY_CONFIG_DIR/mcp_config.json" google-colab --check --url https://colaboratory.googleapis.com/mcp --auth-provider google_credentials --timeout 600 &&
+  python3 scripts/apply-mcp.py "$ANTIGRAVITY_CONFIG_DIR/mcp_config.json" codegraph --check -- codegraph serve --mcp &&
+  echo true || echo false
+)
+expect "apply-mcp --remove drops only the named MCP entry" true "$got"
+
 printf '\n%d passed, %d failed\n' "$pass" "$fail"
 exit $(( fail > 0 ))

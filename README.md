@@ -18,6 +18,7 @@ idempotently by `task install`. Sibling counterparts are `claude` and
 | RTK | `task install:rtk` | delegates core binary + `~/.config/rtk/` to `../rtk` and installs `~/.gemini/config/plugins/rtk/` |
 | CodeGraph | `task install:codegraph` | npm global + `mcpServers.codegraph` in `~/.gemini/config/mcp_config.json` & `~/.gemini/antigravity/mcp_config.json` |
 | context-mode | `task install:context-mode` | npm global + `mcpServers.context-mode` in `~/.gemini/config/mcp_config.json` |
+| Colab | `task install:colab` | `google-colab` Antigravity plugin (`colab-operator` + `colab-mcp`) + `mcpServers.google-colab` (`https://colaboratory.googleapis.com/mcp`) in `~/.gemini/config/mcp_config.json` |
 
 ```bash
 task              # list the tasks
@@ -42,6 +43,14 @@ task uninstall    # remove instructions block, hooks, agent, and skill
 - **context-mode** is installed via `npm i -g context-mode` and wired into
   `~/.gemini/config/mcp_config.json` as `context-mode server --agent gemini`, exposing its `ctx_*`
   sandbox/search tools without importing Gemini-format hook warnings.
+- **Colab** (`task install:colab`) installs the official `google-colab`
+  Antigravity plugin (`agy plugin install https://github.com/googlecolab/google-colab-cli`,
+  providing the `colab-operator` skill and `colab-mcp` browser bridge) and
+  registers the headless `google-colab` Remote MCP endpoint
+  (`https://colaboratory.googleapis.com/mcp`, `google_credentials`, `600s`
+  timeout) in `~/.gemini/config/mcp_config.json`. Remote MCP requires
+  `colaboratory.googleapis.com` enabled on your GCP quota project and Google ADC
+  (`gcloud auth application-default login` with the `colaboratory` scope).
 - **Hooks**:
   - `guard-transcript-reads.sh` (`PreToolUse`, `read_file|run_command`): blocks
     reading or tailing `*.output` and raw JSONL conversation transcripts; bounded

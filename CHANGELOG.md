@@ -12,6 +12,10 @@ All notable changes to this repository. Format based on
   (`CONTEXT_MODE` block) applied into `~/.gemini/config/AGENTS.md` by
   `task install:instructions`, checked in `task check`, removed by `task uninstall`,
   and tested in `scripts/selftest.sh`.
+- `task install:colab`: installs the `google-colab` Antigravity plugin
+  (`colab-operator` + `colab-mcp`) and registers the hosted `google-colab`
+  Remote MCP (`https://colaboratory.googleapis.com/mcp`) via `scripts/apply-mcp.py`
+  (`--url`, `--auth-provider`, `--timeout`), covered in `task check` and `scripts/selftest.sh`.
 
 ### Fixed
 

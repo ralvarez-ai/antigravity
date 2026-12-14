@@ -22,6 +22,9 @@ vars:
   RTK_REPO: '{{.TASKFILE_DIR}}/../rtk'
   CODEGRAPH_VERSION: 1.6.7
   CONTEXT_MODE_VERSION: 2.2.20
+  COLAB_PLUGIN_REPO: 'https://github.com/googlecolab/google-colab-cli'
+  COLAB_REMOTE_MCP_URL: 'https://colaboratory.googleapis.com/mcp'
+  COLAB_REMOTE_MCP_TIMEOUT: 600
   AGENTS: benchmark-runner.md
   HOOKS: lib.sh guard-transcript-reads.sh guard-noise-reads.sh guard-model-lock.sh guard-swarm-model.sh cache-watch.sh context-meter.sh context-checkpoint.sh loop-concision.sh
 
@@ -112,11 +115,12 @@ tasks:
         echo "  ✓ benchmark-monitor"
 
   install:tools:
-    desc: Install RTK, CodeGraph and context-mode and wire them into Antigravity
+    desc: Install RTK, CodeGraph, context-mode, and Colab and wire them into Antigravity
     cmds:
       - task: install:rtk
       - task: install:codegraph
       - task: install:context-mode
+      - task: install:colab
 
   install:rtk:
     desc: Install RTK core via ../rtk and register its Antigravity plugin
@@ -147,6 +151,22 @@ tasks:
       - npm i -g context-mode@{{.CONTEXT_MODE_VERSION}}
       - python3 {{.MCP_APPLY}} "{{.AGY_DIR}}/mcp_config.json" context-mode -- context-mode server --agent gemini
 
+  install:colab:
+    desc: Install the google-colab Antigravity plugin (colab-operator + colab-mcp) and register Colab Remote MCP
+    status:
+      - agy plugin list --json 2>/dev/null | jq -e 'any(.[]; .name == "google-colab" and .enabled == true)' >/dev/null
+      - python3 {{.MCP_APPLY}} "{{.AGY_DIR}}/mcp_config.json" google-colab --check --url {{.COLAB_REMOTE_MCP_URL}} --auth-provider google_credentials --timeout {{.COLAB_REMOTE_MCP_TIMEOUT}}
+    cmds:
+      - |
+        set -eu
+        if ! agy plugin list --json 2>/dev/null | jq -e 'any(.[]; .name == "google-colab")' >/dev/null; then
+          agy plugin install "{{.COLAB_PLUGIN_REPO}}"
+        fi
+        if ! agy plugin list --json 2>/dev/null | jq -e 'any(.[]; .name == "google-colab" and .enabled == true)' >/dev/null; then
+          agy plugin enable google-colab
+        fi
+      - python3 {{.MCP_APPLY}} "{{.AGY_DIR}}/mcp_config.json" google-colab --url {{.COLAB_REMOTE_MCP_URL}} --auth-provider google_credentials --timeout {{.COLAB_REMOTE_MCP_TIMEOUT}}
+
   check:
     desc: Report the state of each piece (read-only)
     silent: true
@@ -172,6 +192,8 @@ tasks:
         if task --silent --dir "{{.RTK_REPO}}" --taskfile "{{.RTK_REPO}}/Taskfile.yml" check:core >/dev/null 2>&1 && [ -f "$dir/plugins/rtk/hooks.json" ]; then note ok "rtk (../rtk + plugin)"; else note MISS "rtk"; gaps=$((gaps+1)); fi
         if command -v codegraph >/dev/null && python3 {{.MCP_APPLY}} "$dir/mcp_config.json" codegraph --check -- codegraph serve --mcp; then note ok "codegraph"; else note MISS "codegraph"; gaps=$((gaps+1)); fi
         if command -v context-mode >/dev/null && python3 {{.MCP_APPLY}} "$dir/mcp_config.json" context-mode --check -- context-mode server --agent gemini; then note ok "context-mode"; else note MISS "context-mode"; gaps=$((gaps+1)); fi
+        if command -v agy >/dev/null && agy plugin list --json 2>/dev/null | jq -e 'any(.[]; .name == "google-colab" and .enabled == true)' >/dev/null; then note ok "google-colab plugin (colab-operator + colab-mcp)"; else note MISS "google-colab plugin"; gaps=$((gaps+1)); fi
+        if python3 {{.MCP_APPLY}} "$dir/mcp_config.json" google-colab --check --url {{.COLAB_REMOTE_MCP_URL}} --auth-provider google_credentials --timeout {{.COLAB_REMOTE_MCP_TIMEOUT}}; then note ok "google-colab remote MCP"; else note MISS "google-colab remote MCP"; gaps=$((gaps+1)); fi
 
         repos=$(task --silent check:repos)
         echo "$repos"
