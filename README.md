@@ -9,7 +9,7 @@ idempotently by `task install`. Sibling counterparts are `claude` and
 
 | Piece | Source | Destination |
 |---|---|---|
-| Instructions block | `instructions/token-discipline.md` | `~/.gemini/config/AGENTS.md` (marked block `TOKEN_DISCIPLINE`) |
+| Instructions blocks | `instructions/{codegraph,context-mode,token-discipline}.md` | `~/.gemini/config/AGENTS.md` (marked blocks `CODEGRAPH`, `CONTEXT_MODE`, `TOKEN_DISCIPLINE`) |
 | Hooks | `hooks/*.sh`, `settings/antigravity-hooks.json` | `~/.gemini/config/hooks/` + `~/.gemini/config/hooks.json` (merge by hook key) |
 | Cache watch config | `settings/cache-watch.json` | `~/.gemini/config/cache-watch.json` |
 | Context checkpoint config | `settings/context-checkpoint.json` | `~/.gemini/config/context-checkpoint.json` |

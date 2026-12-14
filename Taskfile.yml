@@ -20,7 +20,8 @@ vars:
   LIBRARIES_ROOT:
     sh: echo "${LIBRARIES_ROOT:-$HOME/Dev/active/libraries}"
   RTK_VERSION: v1.1.0
-  CODEGRAPH_VERSION: 1.6.3
+  CODEGRAPH_VERSION: 1.6.7
+  CONTEXT_MODE_VERSION: 2.2.20
   AGENTS: benchmark-runner.md
   HOOKS: lib.sh guard-transcript-reads.sh guard-noise-reads.sh guard-model-lock.sh guard-swarm-model.sh cache-watch.sh context-meter.sh context-checkpoint.sh loop-concision.sh
 
@@ -44,8 +45,10 @@ tasks:
       - task: check
 
   install:instructions:
-    desc: Write the token-discipline block into the global AGENTS.md (backs up first)
+    desc: Write the CodeGraph, context-mode, and token-discipline blocks into the global AGENTS.md (backs up first)
     cmds:
+      - python3 {{.BLOCK}} "{{.AGY_DIR}}/AGENTS.md" instructions/codegraph.md CODEGRAPH
+      - python3 {{.BLOCK}} "{{.AGY_DIR}}/AGENTS.md" instructions/context-mode.md CONTEXT_MODE
       - python3 {{.BLOCK}} "{{.AGY_DIR}}/AGENTS.md" instructions/token-discipline.md TOKEN_DISCIPLINE
 
   install:cache-watch:
@@ -147,10 +150,10 @@ tasks:
   install:context-mode:
     desc: Install context-mode globally and register its MCP server in Antigravity
     status:
-      - command -v context-mode >/dev/null 2>&1
+      - test "$(node -e 'try{console.log(require("'"$(npm root -g)"'/context-mode/package.json").version)}catch{}' 2>/dev/null)" = "{{.CONTEXT_MODE_VERSION}}"
       - python3 {{.MCP_APPLY}} "{{.AGY_DIR}}/mcp_config.json" context-mode --check -- context-mode server
     cmds:
-      - npm i -g context-mode
+      - npm i -g context-mode@{{.CONTEXT_MODE_VERSION}}
       - python3 {{.MCP_APPLY}} "{{.AGY_DIR}}/mcp_config.json" context-mode -- context-mode server
 
   check:
@@ -162,7 +165,9 @@ tasks:
         gaps=0
         note() { printf '  %-6s %s\n' "$1" "$2"; }
 
-        if python3 {{.BLOCK}} "$dir/AGENTS.md" instructions/token-discipline.md TOKEN_DISCIPLINE --check; then note ok "AGENTS.md block"; else note MISS "AGENTS.md block"; gaps=$((gaps+1)); fi
+        if python3 {{.BLOCK}} "$dir/AGENTS.md" instructions/codegraph.md CODEGRAPH --check; then note ok "AGENTS.md CODEGRAPH"; else note MISS "AGENTS.md CODEGRAPH"; gaps=$((gaps+1)); fi
+        if python3 {{.BLOCK}} "$dir/AGENTS.md" instructions/context-mode.md CONTEXT_MODE --check; then note ok "AGENTS.md CONTEXT_MODE"; else note MISS "AGENTS.md CONTEXT_MODE"; gaps=$((gaps+1)); fi
+        if python3 {{.BLOCK}} "$dir/AGENTS.md" instructions/token-discipline.md TOKEN_DISCIPLINE --check; then note ok "AGENTS.md TOKEN_DISCIPLINE"; else note MISS "AGENTS.md TOKEN_DISCIPLINE"; gaps=$((gaps+1)); fi
         if cmp -s settings/cache-watch.json "$dir/cache-watch.json" 2>/dev/null; then note ok "cache-watch.json"; else note MISS "cache-watch.json"; gaps=$((gaps+1)); fi
         if cmp -s settings/context-checkpoint.json "$dir/context-checkpoint.json" 2>/dev/null; then note ok "context-checkpoint.json"; else note MISS "context-checkpoint.json"; gaps=$((gaps+1)); fi
         for hook in {{.HOOKS}}; do
@@ -241,8 +246,10 @@ tasks:
         echo "$out" | grep -q "everything applied" || exit 1
 
   uninstall:
-    desc: Remove the AGENTS.md block, hooks, subagent, and skill (token tools stay)
+    desc: Remove the AGENTS.md blocks, hooks, subagent, and skill (token tools stay)
     cmds:
+      - python3 {{.BLOCK}} "{{.AGY_DIR}}/AGENTS.md" instructions/codegraph.md CODEGRAPH --remove
+      - python3 {{.BLOCK}} "{{.AGY_DIR}}/AGENTS.md" instructions/context-mode.md CONTEXT_MODE --remove
       - python3 {{.BLOCK}} "{{.AGY_DIR}}/AGENTS.md" instructions/token-discipline.md TOKEN_DISCIPLINE --remove
       - python3 {{.HOOKS_APPLY}} --remove
       - |

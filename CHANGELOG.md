@@ -6,6 +6,18 @@ All notable changes to this repository. Format based on
 
 ## [Unreleased]
 
+### Added
+
+- `instructions/codegraph.md` (`CODEGRAPH` block) and `instructions/context-mode.md`
+  (`CONTEXT_MODE` block) applied into `~/.gemini/config/AGENTS.md` by
+  `task install:instructions`, checked in `task check`, removed by `task uninstall`,
+  and tested in `scripts/selftest.sh`.
+
+### Changed
+
+- Bumped `CODEGRAPH_VERSION` to `1.6.7` (with `claude` and `opencode`) and pinned
+  `CONTEXT_MODE_VERSION` to `2.2.20` in `Taskfile.yml`.
+
 ## [0.3.0] - 2026-12-13
 
 ### Added

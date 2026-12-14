@@ -200,10 +200,18 @@ python3 scripts/apply-hooks.py --remove >/dev/null
 got=$(jq -r 'has("foreign-hook") and (has("guard-transcript-reads") | not)' "$ANTIGRAVITY_CONFIG_DIR/hooks.json")
 expect "apply-hooks --remove drops only repo hooks" true "$got"
 
-printf '<!-- CODEGRAPH_START -->\nkeep\n<!-- CODEGRAPH_END -->\n' >"$ANTIGRAVITY_CONFIG_DIR/AGENTS.md"
+printf '<!-- FOREIGN_START -->\nkeep\n<!-- FOREIGN_END -->\n' >"$ANTIGRAVITY_CONFIG_DIR/AGENTS.md"
+python3 scripts/apply-block.py "$ANTIGRAVITY_CONFIG_DIR/AGENTS.md" instructions/codegraph.md CODEGRAPH >/dev/null
+python3 scripts/apply-block.py "$ANTIGRAVITY_CONFIG_DIR/AGENTS.md" instructions/context-mode.md CONTEXT_MODE >/dev/null
 python3 scripts/apply-block.py "$ANTIGRAVITY_CONFIG_DIR/AGENTS.md" instructions/token-discipline.md TOKEN_DISCIPLINE >/dev/null
-got=$(python3 scripts/apply-block.py "$ANTIGRAVITY_CONFIG_DIR/AGENTS.md" instructions/token-discipline.md TOKEN_DISCIPLINE --check && grep -q "CODEGRAPH_START" "$ANTIGRAVITY_CONFIG_DIR/AGENTS.md" && echo true || echo false)
-expect "apply-block preserves foreign block and passes --check" true "$got"
+got=$(
+  python3 scripts/apply-block.py "$ANTIGRAVITY_CONFIG_DIR/AGENTS.md" instructions/codegraph.md CODEGRAPH --check &&
+  python3 scripts/apply-block.py "$ANTIGRAVITY_CONFIG_DIR/AGENTS.md" instructions/context-mode.md CONTEXT_MODE --check &&
+  python3 scripts/apply-block.py "$ANTIGRAVITY_CONFIG_DIR/AGENTS.md" instructions/token-discipline.md TOKEN_DISCIPLINE --check &&
+  grep -q "FOREIGN_START" "$ANTIGRAVITY_CONFIG_DIR/AGENTS.md" &&
+  echo true || echo false
+)
+expect "apply-block preserves foreign block and passes --check for all blocks" true "$got"
 
 : >"$ANTIGRAVITY_CONFIG_DIR/mcp_config.json"
 python3 scripts/apply-mcp.py "$ANTIGRAVITY_CONFIG_DIR/mcp_config.json" codegraph -- codegraph serve --mcp >/dev/null
