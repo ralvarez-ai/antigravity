@@ -61,7 +61,7 @@ Purpose: one `docs/` tree where the folder is the doc type, frontmatter is the s
 Invoke the full skill when: setting up `docs/`, writing a plan/design/ADR/review, triaging a backlog, or reorganizing an existing docs folder.
 Full guide: invoke the docs-architect skill.
 
-## repo-tooling-architect v1.10.0
+## repo-tooling-architect v1.11.0
 
 Repo-root tooling: `.editorconfig`, `.gitignore`, version pins, task runner, minimal pre-commit, env files, Renovate, agent instructions.
 
@@ -70,6 +70,7 @@ Repo-root tooling: `.editorconfig`, `.gitignore`, version pins, task runner, min
 - Always include `.editorconfig` and `.gitignore`; trim `.gitignore` per language from github/gitignore. Local-only exclusions go in `.git/info/exclude` or `~/.gitignore_global`.
 - Add curated agent ignore files for committed noise (lockfiles, vendor, caches, build outputs) while keeping manifests readable: `.geminiignore` (Gemini CLI / Antigravity), `.ignore` (OpenCode, alongside `.gitignore`), and `permissions.deny` `Read(...)` rules (Claude Code has no `.claudeignore`).
 - Pin tools in one committed file, `mise.toml` by default (`.prototools` alternative); CI installs the same versions.
+- Asset/validation scripts and tests use declared project packages (`sharp`, `resvg`, `archiver`, `libxml2-wasm`) instead of unpinned host binaries (`magick`, `zip`, `xmllint`), and never silently skip checks when a library validator exists.
 - Skip a task runner for single-language projects; add one for multi-language, multi-service or many multi-step commands. Task (`Taskfile.yml`) is the default, just (`justfile`) the alternative, one per repo.
 - Task names: `module[:submodule...]:verb[:target|mode]`, verb after the module, env and service as targets, unprefixed only for repo-wide entry points (grammar in `TASKFILE.md`). Stay flat until a module has 5+ tasks.
 - One modernise linter per language, committed at the root and run by `lint` and CI: golangci-lint with `modernize` plus `go fix -diff`, ruff with `UP`/`FURB`, Biome or oxlint for TS/JS. `tsc --noEmit` is `typecheck`, never `lint`.
