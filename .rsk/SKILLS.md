@@ -124,3 +124,52 @@ Spend tokens where they buy accuracy. Cut what persists (context, cache, always-
 - Don't quote a tool's savings percentage without measuring it here.
 
 Full guide: invoke the token-economy skill.
+
+## commit-author v1.12.2
+
+Write Conventional Commits messages from a staged diff. Activates only when the user explicitly asks to commit or write the message.
+
+### Always-on rules
+- Format: `<type>(<optional scope>): <subject>`.
+- Types: feat (MINOR), fix (PATCH), refactor, perf, docs, style, test, build, ci, chore, revert.
+- Subject: imperative mood (`add`, not `added`), max 50 characters, lowercase start, no trailing period.
+- Body: explain why, not what; no line-by-line file summaries; hard wrap at 72 characters.
+- Merge commits: keep the type/scope form; when the merge brings meaningful changes, the body summarizes all of them, grouped by type or area, and footers reference the merged branch or PR.
+- Revert: body references the reverted SHA.
+- Footers: `BREAKING CHANGE:` followed by a migration path (forces a MAJOR bump); `Resolves #12`-style references at the bottom.
+
+### Hard constraints
+- Never include `Co-Authored-By: Claude` or any AI-attribution footer.
+- A trailer the harness adds on its own is the tool's setting: never strip it by hand.
+- Never volunteer a commit: no proposing commits at task end, no pre-staging, no `git add`/`git commit` as cleanup.
+- Never run `git commit` without explicit go-ahead for the specific commit; each commit needs its own confirmation.
+- When asked to draft a message, ask whether the user will commit or wants you to.
+- Delegated commits are GPG signed if configured, unless the user opts out.
+
+Invoke the full skill when: the user wants a commit message or asks to commit, and you need the merge-commit or breaking-change rules.
+
+Full guide: invoke the commit-author skill.
+
+## test-designer v1.3.0
+
+Test suite design: logic tests separated from e2e tests, no time-based waiting, injectable clocks, readiness-gated e2e, redundancy pruning, flake triage.
+
+### Always-on rules
+- Two tiers, one per test file: logic (in-process, fakes for I/O, no network or real clock, whole tier in seconds) and e2e (few, real boundaries, journeys only). Separate directories or tags, commands and CI jobs.
+- Prove rules and edge cases in logic tests; e2e never re-proves them.
+- Never wait on time: no `sleep`, fixed timeouts or elapsed-time asserts. Await the signal, use a fake clock, or poll a condition with one generous deadline. Timeouts are ceilings, not expected durations.
+- Inject clock, randomness and IDs into code that depends on them; test backoff as the sequence of requested delays.
+- E2E: gate on readiness (health endpoint, open port, visible element), own and clean up its data, stay parallel-safe, stub third parties at the network edge.
+- Mock only at system boundaries; prefer in-memory fakes over call-counting mocks.
+- Prove each rule once, at the lowest tier. Delete tautological tests (mock-call asserts, expected values computed by the code under test), merge near-duplicates into table-driven cases, skip logic-free code.
+- Triage a flake before touching it: hidden wait, shared state, ambient time, real race, environment.
+- Audit by signal before cutting: cases per tier, call-count asserts, mocks of own or framework modules, sleeps, opt-in suites, repeated titles. Delete mirror tests first, then move tiers, then merge.
+
+### Hard constraints
+- No retry or raised timeout to hide an undiagnosed flake; a retry needs a tracked owner and deadline.
+- No `sleep` in a test as a synchronization mechanism.
+- Load, stress and soak testing are out of scope.
+
+Invoke the full skill when: designing or splitting a test suite, a test sleeps or flakes, or reviewing a PR that adds tests.
+
+Full guide: invoke the test-designer skill.
