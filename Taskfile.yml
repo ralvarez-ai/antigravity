@@ -142,10 +142,10 @@ tasks:
     desc: Install context-mode globally and register its MCP server in Antigravity
     status:
       - test "$(node -e 'try{console.log(require("'"$(npm root -g)"'/context-mode/package.json").version)}catch{}' 2>/dev/null)" = "{{.CONTEXT_MODE_VERSION}}"
-      - python3 {{.MCP_APPLY}} "{{.AGY_DIR}}/mcp_config.json" context-mode --check -- context-mode server
+      - python3 {{.MCP_APPLY}} "{{.AGY_DIR}}/mcp_config.json" context-mode --check -- context-mode server --agent gemini
     cmds:
       - npm i -g context-mode@{{.CONTEXT_MODE_VERSION}}
-      - python3 {{.MCP_APPLY}} "{{.AGY_DIR}}/mcp_config.json" context-mode -- context-mode server
+      - python3 {{.MCP_APPLY}} "{{.AGY_DIR}}/mcp_config.json" context-mode -- context-mode server --agent gemini
 
   check:
     desc: Report the state of each piece (read-only)
@@ -171,7 +171,7 @@ tasks:
         if cmp -s skills/benchmark-monitor/SKILL.md "$dir/skills/benchmark-monitor/SKILL.md" 2>/dev/null; then note ok "benchmark-monitor"; else note MISS "benchmark-monitor"; gaps=$((gaps+1)); fi
         if task --silent --dir "{{.RTK_REPO}}" --taskfile "{{.RTK_REPO}}/Taskfile.yml" check:core >/dev/null 2>&1 && [ -f "$dir/plugins/rtk/hooks.json" ]; then note ok "rtk (../rtk + plugin)"; else note MISS "rtk"; gaps=$((gaps+1)); fi
         if command -v codegraph >/dev/null && python3 {{.MCP_APPLY}} "$dir/mcp_config.json" codegraph --check -- codegraph serve --mcp; then note ok "codegraph"; else note MISS "codegraph"; gaps=$((gaps+1)); fi
-        if command -v context-mode >/dev/null && python3 {{.MCP_APPLY}} "$dir/mcp_config.json" context-mode --check -- context-mode server; then note ok "context-mode"; else note MISS "context-mode"; gaps=$((gaps+1)); fi
+        if command -v context-mode >/dev/null && python3 {{.MCP_APPLY}} "$dir/mcp_config.json" context-mode --check -- context-mode server --agent gemini; then note ok "context-mode"; else note MISS "context-mode"; gaps=$((gaps+1)); fi
 
         repos=$(task --silent check:repos)
         echo "$repos"

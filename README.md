@@ -40,7 +40,7 @@ task uninstall    # remove instructions block, hooks, agent, and skill
   and CLI (`agy`) read `~/.gemini/config/mcp_config.json`. `task install:codegraph`
   keeps both registered. `task index:repos` indexes git repos under `PROJECTS_ROOT`.
 - **context-mode** is installed via `npm i -g context-mode` and wired into
-  `~/.gemini/config/mcp_config.json` as `context-mode server`, exposing its `ctx_*`
+  `~/.gemini/config/mcp_config.json` as `context-mode server --agent gemini`, exposing its `ctx_*`
   sandbox/search tools without importing Gemini-format hook warnings.
 - **Hooks**:
   - `guard-transcript-reads.sh` (`PreToolUse`, `read_file|run_command`): blocks

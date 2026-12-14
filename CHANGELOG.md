@@ -13,6 +13,13 @@ All notable changes to this repository. Format based on
   `task install:instructions`, checked in `task check`, removed by `task uninstall`,
   and tested in `scripts/selftest.sh`.
 
+### Fixed
+
+- Pass `--agent gemini` to `context-mode server` in
+  `~/.gemini/config/mcp_config.json` (`task install:context-mode` /
+  `task check`) so `context-mode` `2.2.20` resolves the workspace without
+  throwing `Project source --agent is missing` under `agy`.
+
 ### Changed
 
 - Delegated `install:rtk` binary and `~/.config/rtk/` setup to the sibling
