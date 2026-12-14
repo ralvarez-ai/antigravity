@@ -19,7 +19,7 @@ vars:
     sh: echo "${PROJECTS_ROOT:-$HOME/Dev/active/projects}"
   LIBRARIES_ROOT:
     sh: echo "${LIBRARIES_ROOT:-$HOME/Dev/active/libraries}"
-  RTK_VERSION: v1.1.0
+  RTK_REPO: '{{.TASKFILE_DIR}}/../rtk'
   CODEGRAPH_VERSION: 1.6.7
   CONTEXT_MODE_VERSION: 2.2.20
   AGENTS: benchmark-runner.md
@@ -119,19 +119,10 @@ tasks:
       - task: install:context-mode
 
   install:rtk:
-    desc: Install RTK (checksum-verified installer) and its Antigravity plugin
-    status:
-      - test "$(rtk --version 2>/dev/null)" = "rtk {{trimPrefix "v" .RTK_VERSION}}"
-      - test -f "{{.AGY_DIR}}/plugins/rtk/hooks.json"
+    desc: Install RTK core via ../rtk and register its Antigravity plugin
     cmds:
-      - |
-        set -eu
-        tmp=$(mktemp -d)
-        trap 'rm -rf "$tmp"' EXIT
-        curl -fsSL https://raw.githubusercontent.com/rtk-ai/rtk/refs/heads/master/install.sh -o "$tmp/install.sh"
-        RTK_VERSION={{.RTK_VERSION}} sh "$tmp/install.sh"
-        rtk gain >/dev/null || { echo "rtk gain failed: wrong rtk binary on PATH?" >&2; exit 1; }
-        rtk init -g --agent antigravity --hook-only --auto-patch
+      - task --dir '{{.RTK_REPO}}' --taskfile '{{.RTK_REPO}}/Taskfile.yml' install:core
+      - task --dir '{{.RTK_REPO}}' --taskfile '{{.RTK_REPO}}/Taskfile.yml' install:agent:antigravity
 
   install:codegraph:
     desc: Install CodeGraph and register its MCP server in Antigravity (index repos with codegraph init)
@@ -178,7 +169,7 @@ tasks:
           if cmp -s "agents/$agent" "$dir/agents/$agent" 2>/dev/null; then note ok "agent $agent"; else note MISS "agent $agent"; gaps=$((gaps+1)); fi
         done
         if cmp -s skills/benchmark-monitor/SKILL.md "$dir/skills/benchmark-monitor/SKILL.md" 2>/dev/null; then note ok "benchmark-monitor"; else note MISS "benchmark-monitor"; gaps=$((gaps+1)); fi
-        if rtk gain >/dev/null 2>&1 && [ -f "$dir/plugins/rtk/hooks.json" ]; then note ok "rtk {{.RTK_VERSION}}"; else note MISS "rtk"; gaps=$((gaps+1)); fi
+        if task --silent --dir "{{.RTK_REPO}}" --taskfile "{{.RTK_REPO}}/Taskfile.yml" check:core >/dev/null 2>&1 && [ -f "$dir/plugins/rtk/hooks.json" ]; then note ok "rtk (../rtk + plugin)"; else note MISS "rtk"; gaps=$((gaps+1)); fi
         if command -v codegraph >/dev/null && python3 {{.MCP_APPLY}} "$dir/mcp_config.json" codegraph --check -- codegraph serve --mcp; then note ok "codegraph"; else note MISS "codegraph"; gaps=$((gaps+1)); fi
         if command -v context-mode >/dev/null && python3 {{.MCP_APPLY}} "$dir/mcp_config.json" context-mode --check -- context-mode server; then note ok "context-mode"; else note MISS "context-mode"; gaps=$((gaps+1)); fi
 

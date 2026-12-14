@@ -15,7 +15,7 @@ idempotently by `task install`. Sibling counterparts are `claude` and
 | Context checkpoint config | `settings/context-checkpoint.json` | `~/.gemini/config/context-checkpoint.json` |
 | Subagent | `agents/benchmark-runner.md` | `~/.gemini/config/agents/benchmark-runner.md` |
 | Skill | `skills/benchmark-monitor/` | `~/.gemini/config/skills/benchmark-monitor/` |
-| RTK | `task install:rtk` | `~/.local/bin/rtk` + `~/.gemini/config/plugins/rtk/` |
+| RTK | `task install:rtk` | delegates core binary + `~/.config/rtk/` to `../rtk` and installs `~/.gemini/config/plugins/rtk/` |
 | CodeGraph | `task install:codegraph` | npm global + `mcpServers.codegraph` in `~/.gemini/config/mcp_config.json` & `~/.gemini/antigravity/mcp_config.json` |
 | context-mode | `task install:context-mode` | npm global + `mcpServers.context-mode` in `~/.gemini/config/mcp_config.json` |
 

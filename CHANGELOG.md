@@ -15,6 +15,9 @@ All notable changes to this repository. Format based on
 
 ### Changed
 
+- Delegated `install:rtk` binary and `~/.config/rtk/` setup to the sibling
+  `../rtk` repository (`v1.3.0`, `rtk:posthook`, trusted `filters.toml`), keeping
+  only Antigravity plugin registration here.
 - Bumped `CODEGRAPH_VERSION` to `1.6.7` (with `claude` and `opencode`) and pinned
   `CONTEXT_MODE_VERSION` to `2.2.20` in `Taskfile.yml`.
 

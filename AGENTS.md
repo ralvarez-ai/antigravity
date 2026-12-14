@@ -9,8 +9,8 @@ must stay idempotent, back up what it edits, and leave other tools' config alone
   steps carry a `status:` check; instruction files are edited only inside the
   `TOKEN_DISCIPLINE` markers (`scripts/apply-block.py`); hooks and MCP entries merge by
   name and preserve foreign entries.
-- **Pinned.** `RTK_VERSION` and `CODEGRAPH_VERSION` in `Taskfile.yml` match the sibling
-  `claude` and `opencode` repos. Bump all three together.
+- **Pinned.** `CODEGRAPH_VERSION` in `Taskfile.yml` matches the sibling `claude`
+  and `opencode` repos; `RTK_VERSION` and shared `~/.config/rtk/` live in `../rtk`.
 - **Foreign blocks stay.** CodeGraph and other tools keep their own marked blocks in
   `~/.gemini/config/AGENTS.md`; never rewrite outside our markers.
 - **No secrets.** No API keys, OAuth tokens, or credentials files.
