@@ -80,6 +80,13 @@
         "command": "__CONFIG_DIR__/hooks/cache-watch.sh",
         "timeout": 5
       }
+    ],
+    "PostInvocation": [
+      {
+        "type": "command",
+        "command": "__CONFIG_DIR__/hooks/cache-watch.sh --reset",
+        "timeout": 5
+      }
     ]
   },
   "loop-concision": {

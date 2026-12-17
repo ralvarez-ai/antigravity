@@ -162,6 +162,19 @@ expect "cache watch Claude on Pro at 360s (>5m): terminates once" terminate "$go
 echo "$((now - 360))" >"$ANTIGRAVITY_CONFIG_DIR/state/cache-watch/cw-4"
 got=$(printf '{"invocationNum":1,"conversationId":"cw-4","modelName":"Gemini 4 Hydrogen (High)"}' | hooks/cache-watch.sh | termination)
 expect "cache watch invocationNum 1: debounced" allow "$got"
+refreshed=$(<"$ANTIGRAVITY_CONFIG_DIR/state/cache-watch/cw-4")
+got=$([[ $refreshed -ge $now ]] && echo true || echo false)
+expect "cache watch invocationNum 1: refreshes timestamp" true "$got"
+
+echo "$((now - 360))" >"$ANTIGRAVITY_CONFIG_DIR/state/cache-watch/cw-4"
+got=$(printf '{"invocationNum":0,"conversationId":"cw-4","modelName":"Gemini 4 Hydrogen (High)"}' | hooks/cache-watch.sh --reset | termination)
+expect "cache watch PostInvocation reset: allows" allow "$got"
+refreshed=$(<"$ANTIGRAVITY_CONFIG_DIR/state/cache-watch/cw-4")
+got=$([[ $refreshed -ge $now ]] && echo true || echo false)
+expect "cache watch PostInvocation reset: refreshes timestamp" true "$got"
+
+got=$(printf '{"invocationNum":0,"conversationId":"cw-4","modelName":"Gemini 4 Hydrogen (High)"}' | hooks/cache-watch.sh | termination)
+expect "cache watch after reset within TTL: allows" allow "$got"
 
 cat >"$ANTIGRAVITY_CONFIG_DIR/cache-watch.json" <<'EOF'
 {"default_plan":"max","default_ttl_seconds":300,"plans":{"pro":{"ttl_seconds":300},"max":{"ttl_seconds":3600}},"models":{"custom-long":{"ttl_seconds":1800}}}

@@ -20,11 +20,30 @@ readonly SECONDS_PER_MINUTE=60
 readonly FIRST_INVOCATION="0"
 
 payload=$(cat)
-invocation=$(jq -r '.invocationNum // 0' <<<"$payload" 2>/dev/null)
-[[ $invocation == "$FIRST_INVOCATION" ]] || exit 0
-
 conv_id=$(jq -r '.conversationId // empty' <<<"$payload" 2>/dev/null)
 [[ -n $conv_id ]] || exit 0
+
+safe_id=$(agy_sanitize_id "$conv_id")
+state_dir="$(agy_config_dir)/$CACHE_STATE_SUBDIR"
+state_file="$state_dir/$safe_id"
+now=$(date +%s)
+
+reset_state() {
+  mkdir -p "$state_dir"
+  printf '%s\n' "$now" >"$state_file"
+}
+
+# Invoked on PostInvocation with --reset: an agent response refreshes the TTL.
+if [[ ${1:-} == "--reset" ]]; then
+  reset_state
+  exit 0
+fi
+
+invocation=$(jq -r '.invocationNum // 0' <<<"$payload" 2>/dev/null)
+if [[ $invocation != "$FIRST_INVOCATION" ]]; then
+  reset_state
+  exit 0
+fi
 
 model_name=$(jq -r '.modelName // empty' <<<"$payload" 2>/dev/null)
 cfg_dir=$(agy_config_dir)
@@ -84,33 +103,27 @@ resolve_ttl() {
   [[ $default_ttl =~ ^[0-9]+$ ]] && echo "$default_ttl" || echo "$FALLBACK_TTL_SECONDS"
 }
 
-safe_id=$(agy_sanitize_id "$conv_id")
-state_dir="$cfg_dir/$CACHE_STATE_SUBDIR"
-state_file="$state_dir/$safe_id"
-now=$(date +%s)
-
 if [[ ! -f $state_file ]]; then
-  mkdir -p "$state_dir"
-  printf '%s\n' "$now" >"$state_file"
+  reset_state
   exit 0
 fi
 
 last_stamp=$(<"$state_file")
 if [[ ! $last_stamp =~ ^[0-9]+$ ]]; then
-  printf '%s\n' "$now" >"$state_file"
+  reset_state
   exit 0
 fi
 
 ttl=$(resolve_ttl)
 idle=$((now - last_stamp))
 if (( idle <= ttl )); then
-  printf '%s\n' "$now" >"$state_file"
+  reset_state
   exit 0
 fi
 
 episode="$state_dir/${EPISODE_PREFIX}${safe_id}-${last_stamp}"
 if [[ -f $episode ]]; then
-  printf '%s\n' "$now" >"$state_file"
+  reset_state
   exit 0
 fi
 

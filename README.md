@@ -61,10 +61,12 @@ task uninstall    # remove instructions block, hooks, agent, and skill
     (`gemini-pro-orchestrator-neon` -> `gemini-flash-worker-agy`).
   - `guard-swarm-model.sh` (`PreToolUse`, `swarm`): blocks `swarm`
     `action="model"` mid-session model switches.
-  - `cache-watch.sh` (`PreInvocation`, debounced on `invocationNum == 0`): predicts
-    cache expiry per plan/model TTL from `settings/cache-watch.json` (5m for
-    Gemini, 5m Pro / 1h Max for Claude) and blocks once per idle episode so
-    you can `/clear` or resend deliberately.
+  - `cache-watch.sh` (`PreInvocation`, checked on `invocationNum == 0`, plus
+    `PostInvocation --reset`): predicts cache expiry per plan/model TTL from
+    `settings/cache-watch.json` (5m for Gemini, 5m Pro / 1h Max for Claude) and
+    blocks once per idle episode so you can `/clear` or resend deliberately; agent
+    responses and non-first invocations refresh the timestamp so long tasks do not
+    look idle.
   - `context-meter.sh` (`PostInvocation`): records token usage (`input_tokens +
     cache_read_tokens`, delta, output) from `transcriptPath`.
   - `context-checkpoint.sh` (`PreToolUse`, `run_command|read_file|write_file|edit_file|invoke_subagent`):

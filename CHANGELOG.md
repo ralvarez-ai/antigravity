@@ -23,6 +23,10 @@ All notable changes to this repository. Format based on
   (`gemini-pro-orchestrator-neon` -> `gemini-flash-worker-agy`) under the same
   `conversationId` instead of terminating the session; other mid-session model
   and thinking-effort switches remain blocked.
+- Refresh the `cache-watch.sh` timestamp on every agent response via
+  `PostInvocation --reset` and on `invocationNum > 0` PreInvocation calls, so
+  long-running tasks no longer trigger a stale cache-expiry block at the next
+  prompt.
 - Pass `--agent gemini` to `context-mode server` in
   `~/.gemini/config/mcp_config.json` (`task install:context-mode` /
   `task check`) so `context-mode` `2.2.20` resolves the workspace without
