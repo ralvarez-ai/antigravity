@@ -116,6 +116,22 @@ expect "model lock reverted to original model: allows" allow "$got"
 got=$(printf '{"conversationId":"conv-2","modelName":"Gemini 4 Flash (Low)"}' | hooks/guard-model-lock.sh | termination)
 expect "model lock separate conversationId: allows" allow "$got"
 
+got=$(printf '{"conversationId":"conv-3","modelName":"gemini-pro-orchestrator-neon"}' | hooks/guard-model-lock.sh | termination)
+expect "model lock orchestrator initial turn: allows and records" allow "$got"
+
+got=$(printf '{"conversationId":"conv-3","modelName":"gemini-flash-worker-agy"}' | hooks/guard-model-lock.sh | termination)
+expect "model lock orchestrator to worker handoff: allows" allow "$got"
+
+got=$(printf '{"conversationId":"conv-3","modelName":"gemini-pro-orchestrator-neon"}' | hooks/guard-model-lock.sh | termination)
+expect "model lock orchestrator resumed: allows" allow "$got"
+
+got=$(printf '{"conversationId":"conv-3","modelName":"Gemini 4 Flash (Low)"}' | hooks/guard-model-lock.sh | termination)
+expect "model lock orchestrator to unrelated model: terminates" terminate "$got"
+
+got=$(printf '{"conversationId":"conv-4","modelName":"Gemini 4 Flash (Low)"}' | hooks/guard-model-lock.sh | termination)
+got=$(printf '{"conversationId":"conv-4","modelName":"gemini-flash-worker-agy"}' | hooks/guard-model-lock.sh | termination)
+expect "model lock non-orchestrator to worker model: terminates" terminate "$got"
+
 # PreInvocation cache watch hook
 cp settings/cache-watch.json "$ANTIGRAVITY_CONFIG_DIR/cache-watch.json"
 mkdir -p "$ANTIGRAVITY_CONFIG_DIR/state/cache-watch"

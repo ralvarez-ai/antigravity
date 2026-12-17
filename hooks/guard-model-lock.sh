@@ -10,6 +10,8 @@ set -uo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 readonly MODEL_LOCK_STATE_SUBDIR="state/model-lock"
+readonly ORCHESTRATOR_MODEL="gemini-pro-orchestrator-neon"
+readonly ORCHESTRATOR_WORKER_MODEL="gemini-flash-worker-agy"
 
 payload=$(cat)
 conv_id=$(jq -r '.conversationId // empty' <<<"$payload" 2>/dev/null)
@@ -34,6 +36,12 @@ if [[ -z $locked_model ]]; then
 fi
 
 [[ $model_name == "$locked_model" ]] && exit 0
+
+# The orchestrator delegates turns to its worker model under the same
+# conversationId; allow that handoff without treating it as a user switch.
+if [[ $locked_model == "$ORCHESTRATOR_MODEL" && $model_name == "$ORCHESTRATOR_WORKER_MODEL" ]]; then
+  exit 0
+fi
 
 agy_terminate_with_error "Blocked: model or thinking effort changed mid-session (${locked_model} -> ${model_name}). Switching breaks the prompt prefix cache; switch back to ${locked_model} or start a new session with /clear."
 exit 0

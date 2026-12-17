@@ -19,6 +19,10 @@ All notable changes to this repository. Format based on
 
 ### Fixed
 
+- Allow the `guard-model-lock.sh` orchestrator-to-worker model handoff
+  (`gemini-pro-orchestrator-neon` -> `gemini-flash-worker-agy`) under the same
+  `conversationId` instead of terminating the session; other mid-session model
+  and thinking-effort switches remain blocked.
 - Pass `--agent gemini` to `context-mode server` in
   `~/.gemini/config/mcp_config.json` (`task install:context-mode` /
   `task check`) so `context-mode` `2.2.20` resolves the workspace without

@@ -57,7 +57,8 @@ task uninstall    # remove instructions block, hooks, agent, and skill
     `grep` stays allowed.
   - `guard-model-lock.sh` (`PreInvocation`): locks each `conversationId` to its
     initial `modelName` (including thinking level) and terminates turns if the
-    model changes mid-session.
+    model changes mid-session, except the orchestrator-to-worker handoff
+    (`gemini-pro-orchestrator-neon` -> `gemini-flash-worker-agy`).
   - `guard-swarm-model.sh` (`PreToolUse`, `swarm`): blocks `swarm`
     `action="model"` mid-session model switches.
   - `cache-watch.sh` (`PreInvocation`, debounced on `invocationNum == 0`): predicts
